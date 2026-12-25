@@ -77,6 +77,7 @@ js/
   mommo.js, lifegram.js     AI coach and AI social feed
   nation.js                 Elections, governments, laws and the tax purse
   house.js                  Court, Budget Day and protests
+  people.js                 Citizens, their stories and the real numbers they watch
   scene.js                  Canvas scene and dashboard stories
 supabase/
   functions/                ask-mommo, ask-lifegram, send-report

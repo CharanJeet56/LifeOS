@@ -17,7 +17,7 @@ const openCases=()=>lgWorld().cases.filter(c=>['plea','trial','verdict','serving
 function openCase(law){
   const w=lgWorld();if(!lgActive().length)return;
   if(w.cases.some(c=>c.law===law.id&&['plea','trial'].includes(c.st)))return;
-  const at=lgRole('Prosecutor','criticises'),df=lgRole('Strategist','defends',[at]),jd=lgRole('Chai seller','gossips',[at,df]);
+  const at=lgRole('Prosecutor','criticises'),df=lgRole('Strategist','defends',[at]),jd=(lgActive().find(m=>m.role==='Judge'&&![at,df].includes(m.id))||{id:lgRole('Chai seller','neutral',[at,df])}).id;
   w.cases=[{id:uid(),law:law.id,text:law.text,at:today(),by:dayAt(today(),COURT_DAYS),st:'plea',n:w.cases.filter(c=>c.law===law.id&&c.verdict==='guilty').length,attacker:at,defender:df,judge:jd},...w.cases].slice(0,40);
 }
 const fineFor=c=>Math.min(FINE_MAX,FINE_MIN+20*(c.n||0));

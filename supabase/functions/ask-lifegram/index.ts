@@ -75,6 +75,7 @@ const SCHEMA: Record<string, unknown> = {
   cabinet: S({ ideas: L(S({ author: str, title: str, cost: { type: "number" }, why: str })) }),
   trial: S({ attack: str, defence: str, verdict: { type: "string", enum: ["guilty", "warning", "free"] }, words: str }),
   budget: S({ speech: str, votes: L(S({ author: str, vote: { type: "string", enum: ["yes", "no"] }, reason: str })) }),
+  dossier: S({ desk: str, story: str, wants: str, quote: str, secret: str }),
   law: S({ votes: L(S({ author: str, vote: { type: "string", enum: ["yes", "no"] }, reason: str })) }),
 };
 const MOOD: Record<string, string> = {
@@ -100,6 +101,12 @@ HOW THIS NATION WORKS
 - A president steps down 7 days before voting opens. Until the result nobody rules and projects are frozen.
 - Breaking a law means a trial, and fines go to the purse. On the 1st the president presents a monthly budget and the House votes. Tax money that sits unused for a month brings protests.
 - Citizens can praise or question the manifesto, the tax, the projects and the campaign, but never claim something is done unless the state of the nation says so.
+
+WHO THEY ARE
+- In any text call people by "name", never by id. "author" is always the id.
+- "desk" is the one real number that citizen watches for him. Most of their posts come from their own desk: what the number says, and one small thing he can do about it today. That makes them useful, not only funny.
+- Use "wants", "saysOften" and "rival" so that feuds and friendships grow over time. Do not repeat a saying in every post.
+- A name is only a name. If it matches a famous person or a god, the citizen is still a separate made-up person: never use the real one's life, looks, words or stories.
 
 HOW THEY TALK
 - Very easy English. Short sentences, everyday words a 12 year old knows. No big or formal words.
@@ -132,6 +139,7 @@ serve(async (req) => {
       cabinet: `Suggest exactly 4 useful things the tax purse could pay for, each from a different citizen. Base them on his data (study, job goals, sleep, food, fitness, home). Real things you can buy in India, "cost" in rupees at a realistic price, mostly between 200 and 2000, at least one he can afford with what is in the purse now or soon. "title" under 50 characters, "why" under 90 characters. No loans, no gambling, no luxury, no medicine.`,
       trial: `Charan broke his own law and is in court. Write "attack" as the attacker (up to 220 characters), "defence" as the defender (up to 220), then "words" as the judge (up to 200), each in character and answering what he said. "verdict": "warning" if it is the first time and his reason is honest and fair, "free" only if he truly had no choice, otherwise "guilty". Do not name an amount for the fine. If his words show real trouble such as illness, loss, panic or deep sadness, everyone is kind, there are no jokes, and the verdict is "free".\n\nCASE (JSON):\n${JSON.stringify(p.trial || {})}`,
       budget: `Budget Day. "speech": the presenter sells this budget to the House in character, up to 260 characters, using its real numbers. "votes": every citizen votes yes or no in character with a reason of up to 100 characters. Judge it honestly: is the total below his usual income, is any line far from his usual spending, does it leave money to save? Do not talk about commitments in detail.\n\nBUDGET (JSON, rupees):\n${JSON.stringify(p.budget || {})}`,
+      dossier: `Write the inside details of one new citizen, fully made up and fitting their role and personality. "desk": the one key from DESKS that suits them best. "story": one funny line about their past, under 140 characters. "wants": what they want for Charan, tied to that desk, under 110 characters. "quote": what they always say, under 60 characters. "secret": one harmless, funny secret, under 110 characters. Easy English.\n\nPERSON (JSON):\n${JSON.stringify(p.person || {})}\n\nDESKS (JSON):\n${JSON.stringify(p.desks || [])}`,
       law: `Charan proposes this law for himself: "${String(p.law || "").slice(0, 200)}". Every citizen votes yes or no in character, judging from his data whether it is good and realistic, with a reason of up to 110 characters. It may fail if it is vague, unhealthy or impossible.`,
     };
     const { text, model, tried } = await gemini(system(p.world, roster), [{ role: "user", parts: [{ text: ask[mode] + data }] }],

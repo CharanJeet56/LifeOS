@@ -55,7 +55,7 @@ const lgHasNewEvents=()=>lgDetectEvents().length>0;
 // ── Talking to the server ──────────────────────────────────────
 async function lgCall(p){
   const w=lgWorld(),pm=lgPM();
-  const body={...p,world:{name:w.name,heat:w.heat,topics:w.topics,leader:pm?pm.name+' of '+lgParty(pm.party).name:'none',laws:w.laws.filter(l=>l.status==='passed'&&l.until>=today()&&!l.off).map(lawText).slice(0,8),nation:nationBrief(),parties:w.parties.map(x=>({id:x.id,name:x.name,motto:x.motto,stance:x.stance,popularity:w.pop[x.id]}))},roster:lgActive().map(m=>({id:m.id,name:m.name,party:m.party,role:m.role,persona:m.persona})),context:safeContext()};
+  const body={...p,world:{name:w.name,heat:w.heat,topics:w.topics,leader:pm?pm.name+' of '+lgParty(pm.party).name:'none',laws:w.laws.filter(l=>l.status==='passed'&&l.until>=today()&&!l.off).map(lawText).slice(0,8),nation:nationBrief(),parties:w.parties.map(x=>({id:x.id,name:x.name,motto:x.motto,stance:x.stance,popularity:w.pop[x.id]}))},roster:lgActive().map(m=>({id:m.id,name:m.name,party:m.party,role:m.role,persona:m.persona,wants:m.wants,saysOften:m.quote,rival:(relOf(m).rival||{}).name,desk:(d=>d?d.name+': '+d.text+(d.ok?' (fine)':' (needs him)'):undefined)(deskOf(m))})),context:safeContext()};
   for(let i=0;;i++){
     let d;try{const r=await fetch(LG_FN_URL,{method:'POST',headers:await fnHeaders(),body:JSON.stringify(body)});d=await r.json();}catch(e){d={error:e.message};}
     if(!d.error||i>=1||!_isTransient(d.error))return d;
@@ -95,7 +95,7 @@ function lgLocal(n=1){
 }
 // Runs while the app is open, and once when it opens
 function lgHeartbeat(){
-  if(!booted||!cloudLoaded||document.hidden)return;const w=lgWorld();lgElectionTick();houseTick();
+  if(!booted||!cloudLoaded||document.hidden)return;const w=lgWorld();peopleSetup(w);lgElectionTick();houseTick();
   if(w.every&&!lgBusy&&Date.now()-(DB.lifegram.lastGen||0)>w.every*36e5)lgGenerate(false);
   else if($('#page-lifegram.active')&&lgTab==='feed'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&lgVisible().length!==lgShown)lgFeed();
   if($('#page-dashboard.active'))renderStage();
@@ -149,17 +149,17 @@ function lgClear(){
 // ── Parties and members ────────────────────────────────────────
 function lgEditParty(id){
   const w=lgWorld(),p=w.parties.find(x=>x.id===id)||{color:'#c39bff',stance:'gossips'};
-  openEditor({title:id?'Edit party':'New party',value:p,fields:[{k:'name',label:'Name',req:1,full:1},{k:'short',label:'Short name'},{k:'color',label:'Colour',type:'color'},{k:'motto',label:'Motto',full:1},{k:'stance',label:'What they do',type:'select',opts:[['defends','Defend you'],['criticises','Criticise you'],['gossips','Gossip about everyone'],['neutral','Stay neutral'],['advises','Give practical advice']]}],
+  openEditor({title:id?'Edit party':'New party',value:p,fields:[{k:'name',label:'Name',req:1,full:1},{k:'short',label:'Short name'},{k:'color',label:'Colour',type:'color'},{k:'motto',label:'Motto',full:1},{k:'stance',label:'What they do',type:'select',opts:[['defends','Defend you'],['criticises','Criticise you'],['gossips','Gossip about everyone'],['neutral','Stay neutral'],['advises','Give practical advice']]},{k:'aim',label:'Main job',full:1},{k:'strong',label:'Good at',full:1},{k:'weak',label:'Weak at',full:1},{k:'fight',label:'Fight inside the party',full:1}],
     del:id&&w.parties.length>1?()=>{const n=w.members.filter(m=>m.party===id).length;if(n&&!confirm(n+' member'+(n>1?'s':'')+' will move to another party. Delete this one?'))return;w.parties=w.parties.filter(x=>x.id!==id);w.members.forEach(m=>{if(m.party===id)m.party=w.parties[0].id;});delete w.pop[id];saveDB();renderLifeGram();}:null,
     onSave:o=>{o.short=(o.short||o.name.split(/\s+/).map(x=>x[0]).join('')).slice(0,5).toUpperCase();if(id)Object.assign(p,o);else{const n={id:uid(),...o};w.parties.push(n);w.pop[n.id]=40;}saveDB();renderLifeGram();}});
 }
 function lgEditMember(id){
   const w=lgWorld(),m=w.members.find(x=>x.id===id)||{party:w.parties[0].id,on:true};
-  openEditor({title:id?'Edit '+m.name:'New member',value:m,fields:[{k:'name',label:'Name (one word, made up)',req:1},{k:'party',label:'Party',type:'select',opts:w.parties.map(p=>[p.id,p.name])},{k:'role',label:'Role',ph:'Whip, poet, spy'},{k:'face',label:'Emoji face (optional)'},{k:'persona',label:'Personality',type:'area',req:1,ph:'Speaks in cricket metaphors, secretly loyal'},{k:'on',label:'Takes part in the House',type:'check'}],
+  openEditor({title:id?'Edit '+m.name:'New member',value:m,fields:[{k:'name',label:'Name (one word, made up)',req:1},{k:'party',label:'Party',type:'select',opts:w.parties.map(p=>[p.id,p.name])},{k:'role',label:'Role',ph:'Whip, poet, spy'},{k:'face',label:'Emoji face (optional)'},{k:'persona',label:'Personality',type:'area',req:1,ph:'Speaks in cricket metaphors, secretly loyal'},{k:'desk',label:'Watches this number',type:'select',opts:[['','Nothing'],...Object.entries(DESKS).map(([k,v])=>[k,v[0]])],full:1},{k:'story',label:'Story',type:'area',rows:2,hint:'Leave these empty and the AI writes them'},{k:'wants',label:'What they want',full:1},{k:'quote',label:'What they always say',full:1},{k:'secret',label:'Secret',full:1},{k:'on',label:'Takes part in the House',type:'check'}],
     del:id&&w.members.length>2?()=>{w.members=w.members.filter(x=>x.id!==id);if(w.pm&&w.pm.id===id)w.pm=w.gov=null;if(w.election)w.election.cand=w.election.cand.filter(c=>c.id!==id);saveDB();renderLifeGram();}:null,
     onSave:o=>{o.name=o.name.replace(/[^\p{L}\p{N}_]/gu,'').slice(0,18);o.face=[...(o.face||'')].slice(0,2).join('');o.persona=o.persona.slice(0,240);const q=lgMember(o.name);if(!o.name||(q&&q.id!==id)){toast('Pick a different name','bad');return false;}
       if(id){if(o.party!==m.party)lgAdd([lgSay(id,'news','I have left the '+(lgParty(m.party)||{name:'old party'}).name+' for the '+lgParty(o.party).name+'. No further questions.')]);Object.assign(m,o);}else{w.members.push({id:o.name,...o});lgAdd([lgSay(o.name,'news','New face in the House. '+o.name+' of the '+lgParty(o.party).name+', reporting.')]);}
-      saveDB();renderLifeGram();}});
+      saveDB();renderLifeGram();if(!o.story)memberWrite(id||o.name,true);}});
 }
 function lgSettings(){
   const w=lgWorld();openEditor({title:'World settings',value:{name:w.name,every:w.every,heat:w.heat,...Object.fromEntries(w.topics.map(t=>['t_'+t,true]))},fields:[{k:'name',label:'Name of your world',req:1,full:1},{k:'every',label:'New posts',type:'select',opts:LG_EVERY},{k:'heat',label:'Mood',type:'select',opts:[['gentle','Gentle'],['spicy','Spicy'],['savage','Savage']]},{type:'html',html:'<label>They talk about</label>'},...[['money','Money'],['work','Work'],['study','Study'],['gossip','Gossip about each other'],['funfact','Fun facts from the wide world'],['motivation','Motivation']].map(x=>({k:'t_'+x[0],label:x[1],type:'check'}))],
@@ -191,7 +191,7 @@ function lgFeed(){
 }
 function lgSetTab(t){lgTab=t;renderLifeGram();const b=$('#lg-tabs .on'),s=$('#lg-tabs');if(b)s.scrollLeft=b.offsetLeft-s.clientWidth/2+b.offsetWidth/2;}
 function renderLifeGram(){
-  if(!$('#lg-body'))return;const w=lgWorld(),pm=lgPM(),pp=pm&&lgParty(pm.party),tp=total(w.parties,p=>w.pop[p.id])||1;
+  if(!$('#lg-body'))return;peopleSetup(lgWorld());const w=lgWorld(),pm=lgPM(),pp=pm&&lgParty(pm.party),tp=total(w.parties,p=>w.pop[p.id])||1;
   $('#lg-head').innerHTML=`<div><h2>${E(w.name)}</h2><p>${pm?`President <b>${E(pm.name)}</b>, ${E(pp?pp.name:'')}`:w.election?'No president until the result. Voting '+(elPhase(w.election)==='campaign'?'opens in '+leftText(w.election.start-Date.now()):'closes in '+leftText(w.election.end-Date.now()))+'.':'No president yet. Schedule an election.'}</p></div><button class="btn btn-outline btn-sm" onclick="lgSettings()">World settings</button><div class="seats">${w.parties.map(p=>`<i style="flex:${w.pop[p.id]};background:${p.color}" title="${E(p.name)} ${Math.round(w.pop[p.id]/tp*100)}%"></i>`).join('')}</div><div class="seat-key">${w.parties.map(p=>`<span><i style="background:${p.color}"></i>${E(p.name)} ${Math.round(w.pop[p.id]/tp*100)}%</span>`).join('')}</div>`;
   const tk=lgVisible().slice(0,6).map(p=>(p.author==='user'?'You':(lgMember(p.author)||{name:p.author}).name)+': '+mask(p.text).slice(0,90));$('#lg-tick').innerHTML=tk.length?`<b>Live</b><div><span>${tk.map(E).join('<u></u>')}<u></u></span></div>`:'';$('#lg-tick').hidden=!tk.length;
   $$('#lg-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===lgTab));$$('#lg-body>[data-p]').forEach(x=>x.hidden=x.dataset.p!==lgTab);
@@ -200,7 +200,7 @@ function renderLifeGram(){
   if(lgTab==='election')renderElection();
   if(lgTab==='laws')renderLaws();
   if(lgTab==='court')renderCourt();
-  if(lgTab==='people')$('#lg-people').innerHTML=`<div class="flex gap8 mb14 flex-wrap"><button class="btn btn-amber btn-sm" onclick="lgEditMember()">Add a member</button><button class="btn btn-outline btn-sm" onclick="lgEditParty()">Start a party</button></div>`+w.parties.map(p=>`<div class="card mb14 party" style="--c:${p.color}"><header><div><h3>${E(p.name)}</h3><p>“${E(p.motto||'')}”</p></div><button class="btn btn-outline btn-sm" onclick="lgEditParty('${p.id}')">Edit party</button></header><div class="ppl">${w.members.filter(m=>m.party===p.id).map(m=>`<button class="${m.on===false?'off':''}" onclick="lgEditMember('${E(m.id)}')">${lgFace(m.id)}<span><b>${E(m.name)}</b><small>${E(m.role||'')}</small></span></button>`).join('')||'<p class="text-dim">Nobody here yet.</p>'}</div></div>`).join('');
+  if(lgTab==='people')renderPeople();
 }
 const renderHouseCard=()=>renderDebate();
 function renderHouseList(el){
