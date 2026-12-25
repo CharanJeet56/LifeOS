@@ -19,7 +19,7 @@ LifeOS is a single-page web app that brings expenses, office hours, tasks, study
 | **Study and tasks** | Give it a goal in one sentence and it writes a dated task plan. Quests, points and ranks are fully editable. |
 | **Autopilot** | Recurring bills, income and tasks add themselves, without duplicates. |
 | **Mommo, the AI coach** | Answers from a snapshot of your own data and links patterns across spending, work, study and habits. |
-| **LifeGram** | A small fictional nation of AI characters. Scheduled elections, a president who steps down a week before voting, manifestos you can track, and a self-tax law that moves a cut of every big spend into a purse for useful projects. |
+| **LifeGram** | A small fictional nation of AI characters. Scheduled elections, a president who steps down a week before voting, manifestos you can track, a self-tax law that moves a cut of every big spend into a purse, a courtroom for broken promises, a monthly Budget Day built from real spending, and protests when tax money sits unused. |
 | **Reports** | Designed daily, weekly and monthly emails, plus month-on-month analytics. |
 
 <p>
@@ -76,6 +76,7 @@ js/
   insights.js, reports.js   Analytics and reports
   mommo.js, lifegram.js     AI coach and AI social feed
   nation.js                 Elections, governments, laws and the tax purse
+  house.js                  Court, Budget Day and protests
   scene.js                  Canvas scene and dashboard stories
 supabase/
   functions/                ask-mommo, ask-lifegram, send-report

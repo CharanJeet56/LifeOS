@@ -73,6 +73,8 @@ const SCHEMA: Record<string, unknown> = {
   reply: S({ comments }),
   campaign: S({ speeches: L(S({ author: str, promise: str, points: L(str), project: S({ title: str, cost: { type: "number" } }), speech: str })) }),
   cabinet: S({ ideas: L(S({ author: str, title: str, cost: { type: "number" }, why: str })) }),
+  trial: S({ attack: str, defence: str, verdict: { type: "string", enum: ["guilty", "warning", "free"] }, words: str }),
+  budget: S({ speech: str, votes: L(S({ author: str, vote: { type: "string", enum: ["yes", "no"] }, reason: str })) }),
   law: S({ votes: L(S({ author: str, vote: { type: "string", enum: ["yes", "no"] }, reason: str })) }),
 };
 const MOOD: Record<string, string> = {
@@ -96,6 +98,7 @@ MOOD: ${MOOD[w?.heat] || MOOD.spicy}
 HOW THIS NATION WORKS
 - Charan pays his own tax: a cut of every big spend goes into a purse. The purse may only pay for useful things for him. Citizens care a lot about where that money goes.
 - A president steps down 7 days before voting opens. Until the result nobody rules and projects are frozen.
+- Breaking a law means a trial, and fines go to the purse. On the 1st the president presents a monthly budget and the House votes. Tax money that sits unused for a month brings protests.
 - Citizens can praise or question the manifesto, the tax, the projects and the campaign, but never claim something is done unless the state of the nation says so.
 
 HOW THEY TALK
@@ -127,6 +130,8 @@ serve(async (req) => {
       reply: `Charan just spoke. Write 3 to 7 comments in answer, from different citizens. Anyone in "mentions" answers first. Answer what he actually said and carry the thread forward.\n\nHIS WORDS (JSON):\n${JSON.stringify(p.userPost || {})}\n\nTHE THREAD (JSON, may be null):\n${JSON.stringify(p.postBeingRepliedTo || null)}`,
       campaign: `An election is on. For each candidate write a "promise": one concrete, checkable habit Charan would follow for 7 days, under 90 characters, starting with a verb, fitted to his data and to the candidate, "points": exactly 2 more things their government will do for him, each under 80 characters and easy to check, "project": one useful thing the tax purse should buy, with a "title" under 50 characters and a realistic "cost" in rupees that fits the purse and his budget (usually 200 to 2000), and a "speech" of up to 260 characters in character. No two manifestos alike.\n\nCANDIDATES (JSON):\n${JSON.stringify(p.candidates || [])}`,
       cabinet: `Suggest exactly 4 useful things the tax purse could pay for, each from a different citizen. Base them on his data (study, job goals, sleep, food, fitness, home). Real things you can buy in India, "cost" in rupees at a realistic price, mostly between 200 and 2000, at least one he can afford with what is in the purse now or soon. "title" under 50 characters, "why" under 90 characters. No loans, no gambling, no luxury, no medicine.`,
+      trial: `Charan broke his own law and is in court. Write "attack" as the attacker (up to 220 characters), "defence" as the defender (up to 220), then "words" as the judge (up to 200), each in character and answering what he said. "verdict": "warning" if it is the first time and his reason is honest and fair, "free" only if he truly had no choice, otherwise "guilty". Do not name an amount for the fine. If his words show real trouble such as illness, loss, panic or deep sadness, everyone is kind, there are no jokes, and the verdict is "free".\n\nCASE (JSON):\n${JSON.stringify(p.trial || {})}`,
+      budget: `Budget Day. "speech": the presenter sells this budget to the House in character, up to 260 characters, using its real numbers. "votes": every citizen votes yes or no in character with a reason of up to 100 characters. Judge it honestly: is the total below his usual income, is any line far from his usual spending, does it leave money to save? Do not talk about commitments in detail.\n\nBUDGET (JSON, rupees):\n${JSON.stringify(p.budget || {})}`,
       law: `Charan proposes this law for himself: "${String(p.law || "").slice(0, 200)}". Every citizen votes yes or no in character, judging from his data whether it is good and realistic, with a reason of up to 110 characters. It may fail if it is vague, unhealthy or impossible.`,
     };
     const { text, model, tried } = await gemini(system(p.world, roster), [{ role: "user", parts: [{ text: ask[mode] + data }] }],

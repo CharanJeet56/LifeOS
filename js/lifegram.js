@@ -95,7 +95,7 @@ function lgLocal(n=1){
 }
 // Runs while the app is open, and once when it opens
 function lgHeartbeat(){
-  if(!booted||!cloudLoaded||document.hidden)return;const w=lgWorld();lgElectionTick();
+  if(!booted||!cloudLoaded||document.hidden)return;const w=lgWorld();lgElectionTick();houseTick();
   if(w.every&&!lgBusy&&Date.now()-(DB.lifegram.lastGen||0)>w.every*36e5)lgGenerate(false);
   else if($('#page-lifegram.active')&&lgTab==='feed'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&lgVisible().length!==lgShown)lgFeed();
   if($('#page-dashboard.active'))renderStage();
@@ -189,7 +189,7 @@ function lgFeed(){
   el.innerHTML=l.length?l.slice(0,50).map(lgPostHTML).join(''):`<div class="empty"><h3>${lgFilter?'Nothing under this filter':'The House is waiting'}</h3><p>${lgFilter?'Try another one.':'Say something, or bring in new posts.'}</p></div>`;
   const nx=(DB.lifegram.posts||[]).filter(p=>p.ts>Date.now()).sort((a,b)=>a.ts-b.ts)[0];$('#lg-next').textContent=nx?'Next post around '+clock(nx.ts):w.every?'':'Automatic posts are off';
 }
-function lgSetTab(t){lgTab=t;renderLifeGram();}
+function lgSetTab(t){lgTab=t;renderLifeGram();const b=$('#lg-tabs .on'),s=$('#lg-tabs');if(b)s.scrollLeft=b.offsetLeft-s.clientWidth/2+b.offsetWidth/2;}
 function renderLifeGram(){
   if(!$('#lg-body'))return;const w=lgWorld(),pm=lgPM(),pp=pm&&lgParty(pm.party),tp=total(w.parties,p=>w.pop[p.id])||1;
   $('#lg-head').innerHTML=`<div><h2>${E(w.name)}</h2><p>${pm?`President <b>${E(pm.name)}</b>, ${E(pp?pp.name:'')}`:w.election?'No president until the result. Voting '+(elPhase(w.election)==='campaign'?'opens in '+leftText(w.election.start-Date.now()):'closes in '+leftText(w.election.end-Date.now()))+'.':'No president yet. Schedule an election.'}</p></div><button class="btn btn-outline btn-sm" onclick="lgSettings()">World settings</button><div class="seats">${w.parties.map(p=>`<i style="flex:${w.pop[p.id]};background:${p.color}" title="${E(p.name)} ${Math.round(w.pop[p.id]/tp*100)}%"></i>`).join('')}</div><div class="seat-key">${w.parties.map(p=>`<span><i style="background:${p.color}"></i>${E(p.name)} ${Math.round(w.pop[p.id]/tp*100)}%</span>`).join('')}</div>`;
@@ -199,6 +199,7 @@ function renderLifeGram(){
   if(lgTab==='gov')renderGov();
   if(lgTab==='election')renderElection();
   if(lgTab==='laws')renderLaws();
+  if(lgTab==='court')renderCourt();
   if(lgTab==='people')$('#lg-people').innerHTML=`<div class="flex gap8 mb14 flex-wrap"><button class="btn btn-amber btn-sm" onclick="lgEditMember()">Add a member</button><button class="btn btn-outline btn-sm" onclick="lgEditParty()">Start a party</button></div>`+w.parties.map(p=>`<div class="card mb14 party" style="--c:${p.color}"><header><div><h3>${E(p.name)}</h3><p>“${E(p.motto||'')}”</p></div><button class="btn btn-outline btn-sm" onclick="lgEditParty('${p.id}')">Edit party</button></header><div class="ppl">${w.members.filter(m=>m.party===p.id).map(m=>`<button class="${m.on===false?'off':''}" onclick="lgEditMember('${E(m.id)}')">${lgFace(m.id)}<span><b>${E(m.name)}</b><small>${E(m.role||'')}</small></span></button>`).join('')||'<p class="text-dim">Nobody here yet.</p>'}</div></div>`).join('');
 }
 const renderHouseCard=()=>renderDebate();

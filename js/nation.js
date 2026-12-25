@@ -13,6 +13,7 @@ const lgFrom=stance=>{const w=lgWorld(),ids=w.parties.filter(p=>p.stance===stanc
 
 function nationSetup(w){
   w.purse=w.purse||{in:[],out:[],moved:0};w.projects=w.projects||[];w.terms=w.terms||[];
+  houseSetup(w);
   if(!w.v2){w.v2=1;w.laws.unshift({id:'tax-big',kind:'tax',text:'Big Spend Tax',limit:500,rate:10,on:'any',skip:true,by:'user',status:'passed',at:today(),from:today(),until:FOREVER});}
 }
 
@@ -30,6 +31,7 @@ function taxSync(){
   const w=DB.lifegram&&DB.lifegram.world;if(!w||!w.purse)return;
   const P=w.purse,byId=new Map(DB.expenses.map(e=>[e.id,e])),old=ymdLocal(daysAgo(45)),had=new Set();
   P.in=P.in.filter(x=>{
+    if(x.fine)return true;                     // court fines have no expense behind them
     const e=byId.get(x.exp);
     if(!e)return x.d<old;                      // an old expense was tidied away, the tax was still paid
     if(!(e.amount>x.limit))return false;
@@ -67,7 +69,7 @@ function projPay(id){
     w.purse.out.push(out);Object.assign(p,{status:'done',paid:o.cost,doneAt:t});
     const pm=lgPM();if(pm)lgPop(pm.party,4);
     lgAdd([lgSay(pm?pm.id:lgReporter(),'news',(pm?'Promised it, did it. ':'Big W for the House. ')+p.title+' is done, '+fmt(o.cost)+' paid from the tax purse.',{comments:[lgComment({author:lgFrom('criticises'),text:'Okay fine, that one is actually useful. Next.'})].filter(Boolean)})]);
-    saveDB();renderLifeGram();if($('#page-finance.active'))renderExpenses();toast('Done. '+fmt(purseLeft())+' left in the purse','good');
+    protestTick(w);saveDB();renderLifeGram();if($('#page-finance.active'))renderExpenses();toast('Done. '+fmt(purseLeft())+' left in the purse','good');
   }});
 }
 function projUndo(id){
@@ -207,19 +209,19 @@ async function lawVote(id){
   lgAdd([lgSay('user','law','I move a law: '+l.text+'. Result: '+l.yes+' for, '+l.no+' against. '+(ok?'Passed.':'Rejected.'),{open:1,comments:(d.votes||[]).filter(x=>x.reason).slice(0,8).map(x=>lgComment({author:x.author,text:(x.vote==='yes'?'Yes. ':'No. ')+x.reason})).filter(Boolean)})]);
   saveDB();renderLifeGram();toast(ok?(l.kind==='forever'?'The law passed. Day one starts now.':'The law passed. Keep it until '+qlDay(l.until)):'The House rejected it',ok?'good':'bad');
 }
-function lawBroke(id){const l=lgWorld().laws.find(x=>x.id===id),n=daysBetween(l.held||l.at,today());l.best=Math.max(l.best||0,n);l.held=today();l.breaks=(l.breaks||0)+1;lgAdd([lgSay(lgFrom('criticises'),'controversial','He broke the law "'+l.text+'" after '+n+' day'+(n===1?'':'s')+'. Day one again. We saw that.')]);saveDB();renderLifeGram();toast('Honest. The count starts again today.','info');}
+function lawBroke(id){const l=lgWorld().laws.find(x=>x.id===id),n=daysBetween(l.held||l.at,today());l.best=Math.max(l.best||0,n);l.held=today();l.breaks=(l.breaks||0)+1;lgAdd([lgSay(lgFrom('criticises'),'controversial','He broke the law "'+l.text+'" after '+n+' day'+(n===1?'':'s')+'. See you in court.')]);openCase(l);saveDB();lgSetTab('court');toast('Honest. Now face the court.','info');}
 function lawEnd(id){const w=lgWorld(),l=w.laws.find(x=>x.id===id),i=w.laws.indexOf(l);w.laws.splice(i,1);saveDB();renderLifeGram();undoBar('Law removed',()=>{lgWorld().laws.splice(i,0,l);saveDB();renderLifeGram();});}
 function lgJudge(id,kept){
   const w=lgWorld(),l=w.laws.find(x=>x.id===id);l.judged=true;l.kept=kept;if(kept)w.kept++;const st=kept?'defends':'criticises',p=w.parties.find(x=>x.stance===st);if(p)lgPop(p.id,4);
   const g=w.gov&&w.gov.manifesto.find(m=>m.law===id);if(g)g.st=kept?'done':'todo';
-  lgAdd([lgSay(lgFrom(st),kept?'milestone':'controversial',kept?'He kept the law: '+l.text+'. Massive W.':'The law "'+l.text+'" was broken. By the man who asked for it. Bro.')]);saveDB();renderLifeGram();toast(kept?'Kept. 40 XP to you.':'Noted. Try an easier one.',kept?'good':'info');
+  lgAdd([lgSay(lgFrom(st),kept?'milestone':'controversial',kept?'He kept the law: '+l.text+'. Massive W.':'The law "'+l.text+'" was broken. By the man who asked for it. See you in court, bro.')]);if(!kept)openCase(l);saveDB();if(kept)renderLifeGram();else lgSetTab('court');toast(kept?'Kept. 40 XP to you.':'You have a court date.',kept?'good':'info');
 }
 
 // What the AI is told about the state of the nation
 function nationBrief(){
   const w=lgWorld(),e=w.election,g=w.gov;
   return{taxLaws:taxLaws(w).map(lawText),purse:{collected:purseIn(),spent:purseOut(),left:purseLeft()},government:g?{since:g.since,manifesto:g.manifesto.map(m=>({promise:mask(m.text),status:MAN_ST[m.st]}))}:e?'none, the chair is empty until the result':'none yet',
-    projects:w.projects.slice(-8).map(p=>({title:mask(p.title),cost:p.cost,status:p.status==='done'?'done':'planned'})),election:e?{phase:elPhase(e),opens:whenText(e.start),closes:whenText(e.end),candidates:e.cand.map(c=>c.id)}:null};
+    projects:w.projects.slice(-8).map(p=>({title:mask(p.title),cost:p.cost,status:p.status==='done'?'done':'planned'})),election:e?{phase:elPhase(e),opens:whenText(e.start),closes:whenText(e.end),candidates:e.cand.map(c=>c.id)}:null,...houseBrief()};
 }
 function nationEvents(add){
   const by={},c=dayAt(today(),-3);lgWorld().purse.in.forEach(x=>{if(x.d>=c)by[x.d]=(by[x.d]||0)+x.amt;});
@@ -258,18 +260,18 @@ function renderLaws(){
 }
 function renderGov(){
   const w=lgWorld(),pm=lgPM(),g=w.gov,p=pm&&lgParty(pm.party),e=w.election,left=purseLeft(),got=purseIn(),quiet=isQuiet(),open=w.projects.filter(x=>x.status!=='done').sort((a,b)=>a.cost-b.cost),done=w.projects.filter(x=>x.status==='done').sort((a,b)=>b.doneAt.localeCompare(a.doneAt)),goal=open[0],owe=got-w.purse.moved,tp=total(w.parties,x=>w.pop[x.id])||1;
-  const exp=new Map(DB.expenses.map(x=>[x.id,x])),led=[...w.purse.in.map(x=>({d:x.d,a:x.amt,t:mask((exp.get(x.exp)||{}).desc||'Old expense')+', '+fmt(x.base)})),...w.purse.out.map(x=>({d:x.d,a:-x.amt,t:mask(x.what)}))].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8);
+  const exp=new Map(DB.expenses.map(x=>[x.id,x])),led=[...w.purse.in.map(x=>({d:x.d,a:x.amt,t:x.fine?mask(x.what):mask((exp.get(x.exp)||{}).desc||'Old expense')+', '+fmt(x.base)})),...w.purse.out.map(x=>({d:x.d,a:-x.amt,t:mask(x.what)}))].sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8);
   const md=g?g.manifesto.filter(m=>m.st==='done').length:0,days=g?daysBetween(g.since,today())+1:0;
   const chair=pm?`<section class="card gov-chair" style="--c:${p?p.color:'var(--amber)'}">${lgFace(pm.id,'lg')}<div><h2>President ${E(pm.name)}</h2><p>${E(p?p.name:'')}, day ${days} in office</p></div><div class="gov-nums"><div><b>${Math.round(w.pop[pm.party]/tp*100)}%</b><span>support</span></div><div><b class="money">${fmt(purseIn(g?g.since:today()))}</b><span>tax collected</span></div><div><b>${md} of ${g?g.manifesto.length:0}</b><span>promises done</span></div></div></section>`
     :`<section class="card gov-chair empty-chair"><span class="face lg" style="--c:var(--text3)">?</span><div><h2>The chair is empty</h2><p>${e?(quiet&&e.left?'The president stepped down. ':'')+'Nobody rules until the result, '+whenText(e.end)+'. Projects are on pause.':'No president yet. The purse still collects tax.'}</p></div><button class="btn btn-amber" onclick="${e?"lgSetTab('election')":'lgCallElection()'}">${e?'See the election':'Schedule an election'}</button></section>`;
   const purse=`<section class="card purse"><div class="purse-pic">${potli(goal?left/goal.cost:left>0?.5:0)}</div><div><div class="sec-head">Tax purse</div><b class="purse-n money">${fmt(Math.max(0,left))}</b><p class="text-dim"><span class="money">${fmt(got)}</span> collected, <span class="money">${fmt(purseOut())}</span> used</p>${goal?`<p>${left>=goal.cost?'Enough for '+E(mask(goal.title))+'. Go for it.':fmt(goal.cost-left)+' more for '+E(mask(goal.title))}</p>`:'<p>Add a project so this money has a job.</p>'}
     ${owe>0?`<div class="purse-owe"><p>The app cannot touch your bank. Move <b class="money">${fmt(owe)}</b> to a separate account or wallet, then tap.</p><button class="btn btn-amber btn-sm" onclick="purseMoved()">I moved it</button></div>`:got?'<p class="text-dim text-sm">All tax money is set aside.</p>':''}</div>
     <div class="purse-led">${led.length?led.map(x=>`<div class="bill-row"><span style="flex:1">${E(x.t)}<small class="text-dim"> ${qlDay(x.d)}</small></span><b class="money" style="color:${x.a>0?'var(--green)':'var(--red)'}">${x.a>0?'+':'−'}${fmt(Math.abs(x.a))}</b></div>`).join(''):'<p class="text-dim">The first tax shows up here when you log an expense over the limit.</p>'}</div></section>`;
-  const proj=`<section class="card"><div class="flex justify-between items-center flex-wrap gap8 mb14"><div class="sec-head" style="margin:0">What the purse pays for</div><div class="flex gap8"><button class="btn btn-outline btn-sm" ${cabBusy?'disabled':''} onclick="cabinetAsk()">${ico('sparkles')} ${cabBusy?'Thinking…':'Ask the cabinet'}</button><button class="btn btn-amber btn-sm" onclick="projEdit()">Add</button></div></div>
+  const proj=`<section class="card" id="gov-proj"><div class="flex justify-between items-center flex-wrap gap8 mb14"><div class="sec-head" style="margin:0">What the purse pays for</div><div class="flex gap8"><button class="btn btn-outline btn-sm" ${cabBusy?'disabled':''} onclick="cabinetAsk()">${ico('sparkles')} ${cabBusy?'Thinking…':'Ask the cabinet'}</button><button class="btn btn-amber btn-sm" onclick="projEdit()">Add</button></div></div>
     ${cabinet.length?`<div class="cab">${cabinet.map((x,i)=>`<button onclick="cabinetPick(${i})">${x.by?lgFace(x.by,'sm'):''}<span><b>${E(x.title)}, ${fmt(x.cost)}</b><small>${E(x.why)}</small></span>${ico('plus')}</button>`).join('')}</div>`:''}
     ${open.map(x=>{const r=Math.max(0,Math.min(1,left/x.cost));return`<div class="proj"><div class="flex justify-between gap8 items-center"><div><b>${E(mask(x.title))}</b><small class="text-dim">${E(mask(x.why||''))}</small></div><div class="flex gap8"><button class="btn btn-outline btn-sm" aria-label="Edit ${E(mask(x.title))}" onclick="projEdit('${x.id}')">${ico('pencil-line')}</button><button class="btn ${r>=1&&!quiet?'btn-amber':'btn-outline'} btn-sm" ${r<1||quiet?'disabled':''} onclick="projPay('${x.id}')">Pay</button></div></div><div class="prog-wrap"><div class="prog-fill" style="width:${r*100}%"></div></div><small class="text-dim money">${fmt(Math.min(Math.max(0,left),x.cost))} of ${fmt(x.cost)}</small></div>`;}).join('')||(cabinet.length?'':'<p class="text-dim">Nothing planned. Ask the cabinet for ideas from your own data.</p>')}</section>`;
   const man=pm&&g?`<section class="card"><div class="flex justify-between items-center gap8 mb14"><div class="sec-head" style="margin:0">Manifesto</div><button class="btn btn-outline btn-sm" onclick="manEdit(-1)">Add</button></div><p class="text-dim text-sm mb14">Tap the status when it moves.</p>${g.manifesto.map((m,i)=>`<div class="man ${m.st}"><button class="man-st" onclick="manNext(${i})">${m.st==='done'?ico('check'):''}${MAN_ST[m.st]}</button><span>${E(mask(m.text))}</span><button class="icon-b" aria-label="Edit promise" onclick="manEdit(${i})">${ico('pencil-line')}</button></div>`).join('')||'<p class="text-dim">No promises written down.</p>'}</section>`:'';
   const built=`<section class="card"><div class="sec-head">Delivered</div>${done.length?done.slice(0,12).map(x=>`<div class="bill-row"><i class="tick">${ico('check')}</i><span style="flex:1"><b>${E(mask(x.title))}</b><small class="text-dim"> ${qlDay(x.doneAt)}</small></span><b class="money">${fmt(x.paid)}</b><button class="link" onclick="projUndo('${x.id}')">Undo</button></div>`).join(''):'<p class="text-dim">Nothing yet. The first project paid from the purse lands here.</p>'}</section>`;
   const past=`<section class="card"><div class="sec-head">Past governments</div>${w.terms.length?w.terms.map(t=>{const[vt,vc]=verdict(t);return`<div class="term" style="--c:${t.color}"><div class="flex justify-between gap8"><b>${E(t.name)}</b><em style="color:${vc}">${vt}</em></div><small class="text-dim">${E(t.party)}, ${qlDay(t.from)} to ${qlDay(t.to)}</small><p><span class="money">${fmt(t.tax)}</span> collected, <span class="money">${fmt(t.spent)}</span> used, ${t.built} project${t.built===1?'':'s'}, ${t.done} of ${t.of} promises</p></div>`;}).join(''):'<p class="text-dim">Report cards show up when a president steps down.</p>'}</section>`;
-  $('#lg-gov').innerHTML=chair+`<div class="gov-grid">${purse}${proj}${man}${built}${past}</div>`;
+  $('#lg-gov').innerHTML=protestBanner()+chair+`<div class="gov-grid">${purse}${proj}${budgetCard()}${man}${built}${past}</div>`;
 }

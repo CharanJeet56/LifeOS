@@ -62,6 +62,9 @@ function nextMoves(){
   const hb=DB.habits.filter(x=>!(x.log||[]).includes(t));if(hb.length)add(h>=20?68:40,'target',hb[0].name,hb.length>1?'and '+(hb.length-1)+' more habit'+(hb.length>2?'s':''):'Last habit for today','Done',`toggleHabitToday('${hb[0].id}')`);
   const unp=DB.students.filter(s=>!s.paid&&s.fee);if(unp.length)add(50,'hand-coins','Collect '+fmt(total(unp,s=>s.fee)),unp.length+' student'+(unp.length>1?'s':'')+' yet to pay','See who',"navigate('income')");
   const w=DB.lifegram.world;if(w&&w.election&&!w.election.my&&elPhase(w.election)==='voting')add(70,'vote','Polls are open','Closes in '+leftText(w.election.end-Date.now()),'Vote',"lgTab='election';navigate('lifegram')");
+  if(w&&w.cases){const c=openCases().find(x=>x.st==='plea'||x.st==='verdict');if(c)add(74,'shield',c.st==='plea'?'You have a court date':'The judge is waiting',c.st==='plea'?'Tell your side before '+qlDay(c.by)+' ends':'Pay '+fmt(c.fine)+' or do a task','Go to court',"lgTab='court';navigate('lifegram')");}
+  if(w&&w.budgets){const b=budFor(budNextYm());if(b&&b.st!=='passed')add(66,'wallet',monthName(b.ym)+' budget needs a vote',fmt(budTotal(b))+' for the month','Open budget',"lgTab='gov';navigate('lifegram')");}
+  if(w&&w.protest&&!w.protest.promise)add(64,'flame','People are protesting','The tax money is not being used','See why',"lgTab='gov';navigate('lifegram')");
   if(w&&w.purse&&purseIn()>w.purse.moved)add(58,'hand-coins','Move '+fmt(purseIn()-w.purse.moved)+' tax to the purse','Keep it in a separate account','Open purse',"lgTab='gov';navigate('lifegram')");
   return o.sort((a,b)=>b.p-a.p).slice(0,3);
 }
