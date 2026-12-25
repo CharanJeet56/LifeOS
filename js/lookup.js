@@ -14,9 +14,28 @@ function lkRange(q){
   if((m=s.match(/\b(?:last|past|previous|recent)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|couple|few)\s*(?:of\s+)?(day|week|month|year)s?/))){
     const n=+m[1]||LK_NUM[m[1]],u=m[2];return R(u==='day'?dayAt(t,-n+1):u==='week'?dayAt(t,-7*n+1):u==='month'?(d=>dayAt(ymAdd(t.slice(0,7),-n)+'-01',Math.min(+t.slice(8),+end(ymAdd(t.slice(0,7),-n)).slice(8))-1))():(y-n)+t.slice(4),t,'the last '+n+' '+u+(n>1?'s':''));}
   const hits=[];LK_MONTHS.forEach((name,i)=>{const r=new RegExp('\\b('+name+(name==='may'?'':'|'+name.slice(0,3)+(name==='september'?'|sept':''))+')\\b(?:\\s*,?\\s*(20\\d\\d))?','g');let x;while((x=r.exec(s))){if(name==='may'&&!x[2]&&!/\b(in|for|of|since|from|and|to|till|during|this|last)\s+may\b/.test(s))continue;hits.push([x.index,i,x[2]]);}});
-  if(hits.length){hits.sort((a,b)=>a[0]-b[0]);const ym=h=>{const mm=String(h[1]+1).padStart(2,'0');let yy=h[2]?+h[2]:y;if(!h[2]&&yy+'-'+mm>t.slice(0,7))yy--;return yy+'-'+mm;},l=hits.map(ym).sort(),a=l[0],b=/\bsince\b|\bfrom\b(?!.*\b(to|till|until)\b)/.test(s)&&l.length===1?t.slice(0,7):l[l.length-1];
-    if(l.length===1){const dm=s.match(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?'+LK_MONTHS[hits[0][1]].slice(0,3)))||s.match(new RegExp(LK_MONTHS[hits[0][1]].slice(0,3)+'\\w*\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?!\\d)'));if(dm&&+dm[1]>=1&&+dm[1]<=31&&a===b){const d=a+'-'+dm[1].padStart(2,'0');return R(d,d,d);}}
-    return R(a+'-01',end(b),a===b?monthName(a)+' '+a.slice(0,4):monthName(a)+' to '+monthName(b)+' '+b.slice(0,4));}
+  if(hits.length){
+    hits.sort((p,q)=>p[0]-q[0]);
+    // Each month may carry a day: "5 aug", "aug 5th", "5 to 16 august", "aug 5 - 16"
+    const D='(\\d{1,2})(?:st|nd|rd|th)?',ok=n=>n&&+n>=1&&+n<=31?+n:0,pts=hits.map((h,k)=>{
+      const pre=s.slice(k?hits[k-1][0]+3:0,h[0]),post=s.slice(h[0]).replace(/^[a-z]+/,'').slice(0,k<hits.length-1?hits[k+1][0]-h[0]-3:40),W='\\s*(?:to|and|till|until|-|–)\\s*';
+      let x=[0,0],y4=h[2],r2;
+      if((r2=pre.match(new RegExp('\\b'+D+W+D+'\\s*(?:of\\s+)?$'))))x=k?[ok(r2[2]),0]:[ok(r2[1]),ok(r2[2])];
+      else if((r2=pre.match(new RegExp('(\\b(?:top|last|first|past|biggest|highest)\\s+)?\\b'+D+'\\s*(?:of\\s+)?$')))&&!r2[1])x=[ok(r2[2]),0];
+      else if((r2=post.match(new RegExp('^\\s*'+D+'(?!\\d)'+W+D+'(?!\\d)(?!\\s*(?:st|nd|rd|th)?\\s*$)?'))) &&hits.length===1)x=[ok(r2[1]),ok(r2[2])];
+      else if((r2=post.match(new RegExp('^\\s*'+D+'(?!\\d)'))))x=[ok(r2[1]),0];
+      if(!y4&&(r2=post.match(/^\s*(?:\d{1,2}(?:st|nd|rd|th)?)?\s*,?\s*(20\d\d)\b/)))y4=r2[1];
+      const mm=String(h[1]+1).padStart(2,'0');let yy=y4?+y4:y;if(!y4&&yy+'-'+mm>t.slice(0,7))yy--;return{ym:yy+'-'+mm,d:x[0],d2:x[1]};
+    }).sort((p,q)=>(p.ym+String(p.d).padStart(2,'0')).localeCompare(q.ym+String(q.d).padStart(2,'0')));
+    const on=(ym,d)=>{const e=end(ym),v=ym+'-'+String(d).padStart(2,'0');return v>e?e:v;},f=pts[0],l=pts[pts.length-1],open=/\bsince\b|\bafter\b|\bfrom\b(?!.*\b(to|till|until)\b)/.test(s);
+    if(pts.length===1){
+      if(f.d&&f.d2)return R(on(f.ym,f.d),on(f.ym,f.d2),qlDay(on(f.ym,f.d))+' to '+qlDay(on(f.ym,f.d2)));
+      if(open)return R(on(f.ym,f.d||1),t,'since '+(f.d?qlDay(on(f.ym,f.d)):monthName(f.ym)));
+      if(f.d)return R(on(f.ym,f.d),on(f.ym,f.d),qlDay(on(f.ym,f.d))+' '+f.ym.slice(0,4));
+      return R(f.ym+'-01',end(f.ym),monthName(f.ym)+' '+f.ym.slice(0,4));
+    }
+    const A=on(f.ym,f.d||1),B=l.d?on(l.ym,l.d):end(l.ym);return R(A,B,(f.d?+A.slice(8)+' ':'')+monthName(f.ym)+' to '+(l.d?+B.slice(8)+' ':'')+monthName(l.ym)+' '+l.ym.slice(0,4));
+  }
   if(/\blast month\b|\bprevious month\b/.test(s)){const a=ymAdd(t.slice(0,7),-1);return R(a+'-01',end(a),monthName(a)+' '+a.slice(0,4));}
   if(/\bthis month\b|\bcurrent month\b/.test(s))return R(t.slice(0,7)+'-01',t,'this month');
   if(/\blast week\b|\bthis week\b/.test(s))return /last week/.test(s)?R(dayAt(lgMonday(),-7),dayAt(lgMonday(),-1),'last week'):R(lgMonday(),t,'this week');
@@ -38,10 +57,11 @@ function buildLookup(q,before){
   if(!r){assumed=true;r={from:dayAt(ymAdd(ymNow(),-4)+'-01',Math.min(+today().slice(8),28)-1),to:today(),name:'the last 4 months'};}
   const inR=d=>d&&d>=r.from&&d<=r.to,all=DB.expenses.filter(e=>e.date&&e.date<=today()),l=all.filter(e=>inR(e.date)),big=l.slice().sort((a,b)=>b.amount-a.amount),own=big.filter(e=>!lkLoan(e)),days={};l.forEach(e=>days[e.date]=(days[e.date]||0)+e.amount);
   const top=Object.entries(days).sort((a,b)=>b[1]-a[1])[0],inc=DB.income.filter(i=>inR(i.date)),words=[...new Set(q.toLowerCase().replace(/[^\p{L}\s]/gu,' ').split(/\s+/).filter(x=>x.length>2&&!LK_SKIP.has(x)))];
-  const found=words.map(k=>{const s=k.replace(/s$/,''),m=all.filter(e=>((e.desc||'')+' '+(e.cat||'')).toLowerCase().includes(s)&&!lkLoan(e));if(!m.length)return null;const w=m.filter(e=>inR(e.date));return{word:k,inPeriod:{times:w.length,total:Math.round(total(w))},allTime:{times:m.length,total:Math.round(total(m)),first:m.map(e=>e.date).sort()[0],last:m.map(e=>e.date).sort().pop()},rows:(w.length?w:m).slice(-25).map(lkRow)};}).filter(Boolean).slice(0,4);
+  const found=words.map(k=>{const s=k.replace(/s$/,''),txt=e=>((e.desc||'')+' '+(e.cat||'')).toLowerCase(),whole=new RegExp('(^|[^\\p{L}])'+s+'(s|es)?([^\\p{L}]|$)','u'),pool=all.filter(e=>!lkLoan(e)),wm=pool.filter(e=>whole.test(txt(e))),m=wm.length?wm:s.length>3?pool.filter(e=>txt(e).includes(s)):[]; // whole words first, so tea never counts teacher
+    if(!m.length)return null;const w=m.filter(e=>inR(e.date));return{word:k,inPeriod:{times:w.length,total:Math.round(total(w))},allTime:{times:m.length,total:Math.round(total(m)),first:m.map(e=>e.date).sort()[0],last:m.map(e=>e.date).sort().pop()},rows:(w.length?w:m).slice(-25).map(lkRow)};}).filter(Boolean).slice(0,4);
   const months={};all.forEach(e=>{const k=e.date.slice(0,7);(months[k]=months[k]||[]).push(e);});
   return{
-    note:'EXACT ANSWERS worked out by the app from the full history. Trust these over everything else in the snapshot. Answer the question directly in the first sentence, with the name, the amount, the date or the count. When asked for the highest expense, give biggestExpense, and if that is a commitment also give biggestWithoutCommitments. When asked what repeats, use mostRepeated in its order. Never say this data is missing.',
+    note:'EXACT ANSWERS worked out by the app from the full history. Trust these over everything else in the snapshot. Answer the question directly in the first sentence, with the name, the amount, the date or the count. When asked for the highest expense, give biggestExpense, and if that is a commitment also give biggestWithoutCommitments. When asked about an item, wordsFound.inPeriod is the exact count and total for the asked dates. When asked what repeats, use mostRepeated in its order. Never say this data is missing.',
     period:{name:r.name,from:r.from,to:r.to,...(assumed?{assumed:'no period was named, so say which one you used if it matters'}:{})},
     expenses:{count:l.length,total:Math.round(total(l)),withoutCommitments:Math.round(total(own)),biggestExpense:lkRow(big[0]),biggestWithoutCommitments:lkRow(own[0]),top10:big.slice(0,10).map(lkRow),smallest:lkRow(big[big.length-1]),mostRepeated:lkRepeats(l.filter(e=>!lkLoan(e))).slice(0,12),byCategory:lkBy(l,e=>e.cat),byTag:lkBy(l,e=>e.tag),highestDay:top?{date:top[0],total:Math.round(top[1])}:null,averagePerDay:Math.round(total(l)/Math.max(1,daysBetween(r.from,r.to)+1)),
       rows:l.length<=160?l.map(e=>[e.date,e.amount,e.cat,lkName(e)].join('|')):undefined},
