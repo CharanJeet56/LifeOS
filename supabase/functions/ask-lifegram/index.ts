@@ -71,7 +71,8 @@ const comments = L(S({ author: str, text: str }));
 const SCHEMA: Record<string, unknown> = {
   generate: S({ posts: L(S({ author: str, kind: { type: "string", enum: ["controversial", "milestone", "gossip", "fact", "funfact", "news"] }, text: str, comments })) }),
   reply: S({ comments }),
-  campaign: S({ speeches: L(S({ author: str, promise: str, speech: str })) }),
+  campaign: S({ speeches: L(S({ author: str, promise: str, points: L(str), project: S({ title: str, cost: { type: "number" } }), speech: str })) }),
+  cabinet: S({ ideas: L(S({ author: str, title: str, cost: { type: "number" }, why: str })) }),
   law: S({ votes: L(S({ author: str, vote: { type: "string", enum: ["yes", "no"] }, reason: str })) }),
 };
 const MOOD: Record<string, string> = {
@@ -86,17 +87,29 @@ function system(w: any, roster: any[]) {
 PARTIES: ${JSON.stringify(w?.parties || [])}
 "stance" is what a party does: defends, criticises, gossips, neutral or advises. "popularity" is out of 100.
 CITIZENS (use these exact ids as author, and nobody else): ${JSON.stringify(roster)}
-PRIME MINISTER: ${w?.leader || "none"}
+PRESIDENT: ${w?.leader || "none"}
 LAWS IN FORCE: ${JSON.stringify(w?.laws || [])}
+STATE OF THE NATION (real, use these numbers as they are): ${JSON.stringify(w?.nation || {})}
 TOPICS TO COVER: ${JSON.stringify(w?.topics || [])}
 MOOD: ${MOOD[w?.heat] || MOOD.spicy}
+
+HOW THIS NATION WORKS
+- Charan pays his own tax: a cut of every big spend goes into a purse. The purse may only pay for useful things for him. Citizens care a lot about where that money goes.
+- A president steps down 7 days before voting opens. Until the result nobody rules and projects are frozen.
+- Citizens can praise or question the manifesto, the tax, the projects and the campaign, but never claim something is done unless the state of the nation says so.
+
+HOW THEY TALK
+- Very easy English. Short sentences, everyday words a 12 year old knows. No big or formal words.
+- Gen Z energy: things like "no cap", "lowkey", "W", "L", "bro", "it's giving", "main character", "caught in 4K", "touch grass", "slay". At most one or two per post, and only when it fits. Not every citizen talks this way: older or serious ones stay dry, which makes it funnier.
+- One emoji at most, and in fewer than half of the posts.
+- Funny first. Sound like real people in a group chat, not a news channel.
 
 RULES
 - The citizens are made up. Never bring in real politicians, celebrities or real parties.
 - Numbers about Charan must come from the DATA. Never invent facts about him. Gossip about the citizens themselves (feuds, rivalries, tea-stall scandals) is yours to invent, and may run across posts.
 - Loans and lenders are private. The data calls them "a commitment". Never guess a name, and rarely mention them.
 - No slurs, nothing sexual, nothing about caste, religion, self-harm, his body or his family.
-- Posts up to 280 characters, comments up to 180. Simple Indian English, with a natural Hindi or Telugu word now and then.
+- Posts up to 280 characters, comments up to 180. Easy Indian English, with a natural Hindi or Telugu word now and then.
 - Plain text, no markdown, no hashtags.
 - Output only JSON that fits the schema.`;
 }
@@ -112,7 +125,8 @@ serve(async (req) => {
     const ask: Record<string, string> = {
       generate: `Write ${n} posts for the feed, each by a different citizen. Mix the kinds: "controversial" (his real slips, 3 to 6 comments from different parties), "milestone" (his real wins, 2 to 4 comments), "gossip" (about him or between citizens, 1 to 4 comments), "fact" (a surprising number or pattern worked out from his data, 0 to 2 comments), "funfact" (one true, well established and delightful fact about the world, 0 to 2 comments), "news" (breaking news from inside the House, 0 to 3 comments). Include at least one fact or funfact and one gossip, unless the topics leave them out. Cover the new events first and do not repeat a point.\n\nNEW EVENTS (JSON):\n${JSON.stringify(p.events || [])}`,
       reply: `Charan just spoke. Write 3 to 7 comments in answer, from different citizens. Anyone in "mentions" answers first. Answer what he actually said and carry the thread forward.\n\nHIS WORDS (JSON):\n${JSON.stringify(p.userPost || {})}\n\nTHE THREAD (JSON, may be null):\n${JSON.stringify(p.postBeingRepliedTo || null)}`,
-      campaign: `An election is on. For each candidate write a "promise": one concrete, checkable habit Charan would follow for 7 days, under 90 characters, starting with a verb, fitted to his data and to the candidate, and a "speech" of up to 260 characters in character. No two promises alike.\n\nCANDIDATES (JSON):\n${JSON.stringify(p.candidates || [])}`,
+      campaign: `An election is on. For each candidate write a "promise": one concrete, checkable habit Charan would follow for 7 days, under 90 characters, starting with a verb, fitted to his data and to the candidate, "points": exactly 2 more things their government will do for him, each under 80 characters and easy to check, "project": one useful thing the tax purse should buy, with a "title" under 50 characters and a realistic "cost" in rupees that fits the purse and his budget (usually 200 to 2000), and a "speech" of up to 260 characters in character. No two manifestos alike.\n\nCANDIDATES (JSON):\n${JSON.stringify(p.candidates || [])}`,
+      cabinet: `Suggest exactly 4 useful things the tax purse could pay for, each from a different citizen. Base them on his data (study, job goals, sleep, food, fitness, home). Real things you can buy in India, "cost" in rupees at a realistic price, mostly between 200 and 2000, at least one he can afford with what is in the purse now or soon. "title" under 50 characters, "why" under 90 characters. No loans, no gambling, no luxury, no medicine.`,
       law: `Charan proposes this law for himself: "${String(p.law || "").slice(0, 200)}". Every citizen votes yes or no in character, judging from his data whether it is good and realistic, with a reason of up to 110 characters. It may fail if it is vague, unhealthy or impossible.`,
     };
     const { text, model, tried } = await gemini(system(p.world, roster), [{ role: "user", parts: [{ text: ask[mode] + data }] }],

@@ -61,7 +61,8 @@ function nextMoves(){
   const wk=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);if(wk<15)add(h>=17?65:45,'graduation-cap',wk?(15-wk).toFixed(1)+' study hours to go this week':'Begin this week’s study','One hour today is worth 20 XP','Start focus',"navigate('distraction')");
   const hb=DB.habits.filter(x=>!(x.log||[]).includes(t));if(hb.length)add(h>=20?68:40,'target',hb[0].name,hb.length>1?'and '+(hb.length-1)+' more habit'+(hb.length>2?'s':''):'Last habit for today','Done',`toggleHabitToday('${hb[0].id}')`);
   const unp=DB.students.filter(s=>!s.paid&&s.fee);if(unp.length)add(50,'hand-coins','Collect '+fmt(total(unp,s=>s.fee)),unp.length+' student'+(unp.length>1?'s':'')+' yet to pay','See who',"navigate('income')");
-  const w=DB.lifegram.world;if(w&&w.election&&!w.election.my)add(60,'vote','The House is voting','Your vote counts three times','Vote',"navigate('lifegram')");
+  const w=DB.lifegram.world;if(w&&w.election&&!w.election.my&&elPhase(w.election)==='voting')add(70,'vote','Polls are open','Closes in '+leftText(w.election.end-Date.now()),'Vote',"lgTab='election';navigate('lifegram')");
+  if(w&&w.purse&&purseIn()>w.purse.moved)add(58,'hand-coins','Move '+fmt(purseIn()-w.purse.moved)+' tax to the purse','Keep it in a separate account','Open purse',"lgTab='gov';navigate('lifegram')");
   return o.sort((a,b)=>b.p-a.p).slice(0,3);
 }
 function renderRoyalDash(){

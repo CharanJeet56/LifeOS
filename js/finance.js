@@ -68,7 +68,7 @@ function addExpense(){
   const _dp=document.getElementById('exp-date-picker');if(_dp)_dp.value=today();
   renderExpenses();renderDashboard();
   if(tag==='Waste')toast('😑 Waste logged — Balance: '+fmt(DB.settings.balance),'bad');
-  else toast('✓ Expense added: '+fmt(amount)+' — Balance: '+fmt(DB.settings.balance),'good');
+  else toast('✓ Expense added: '+fmt(amount)+taxNote()+'. Balance: '+fmt(DB.settings.balance),'good');
 }
 
 function renderExpenses(){

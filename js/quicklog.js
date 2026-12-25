@@ -179,7 +179,7 @@ function qlToast(msg){
 function qlSaved(list){
   const tot=list.reduce((a,e)=>a+e.amount,0);
   const ids=addExpenses(list);
-  qlToast(list.length===1?list[0].desc+' '+fmt(tot)+' logged':list.length+' expenses logged, '+fmt(tot));
+  qlToast((list.length===1?list[0].desc+' '+fmt(tot)+' logged':list.length+' expenses logged, '+fmt(tot))+taxNote());
   const unsure=list.map((e,i)=>({id:ids[i],desc:e.desc,cat:e.cat,sure:e.sure})).filter(e=>!e.sure&&e.cat==='Other'&&!/^(expense|bank payment|upi payment|cash withdrawal)$/i.test(e.desc));
   if(unsure.length)qlAiSort(unsure);
 }
@@ -324,11 +324,13 @@ function renderBills(){
 function safeToSpend(){
   const t=today(),pfx=t.slice(0,7),d=new Date(),left=new Date(d.getFullYear(),d.getMonth()+1,0).getDate()-d.getDate()+1;
   const budget=DB.settings.budget||0,sum=a=>a.reduce((x,e)=>x+e.amount,0);
-  const month=DB.expenses.filter(e=>e.date&&e.date.startsWith(pfx)&&e.date<=t),spentToday=sum(month.filter(e=>e.date===t)),spent=sum(month);
+  const month=DB.expenses.filter(e=>e.date&&e.date.startsWith(pfx)&&e.date<=t&&!e.fund),spentToday=sum(month.filter(e=>e.date===t)),spent=sum(month);
   // Bills still to come this month are set aside first
   const bills=sum((DB.bills||[]).filter(b=>!b.off&&b.last<pfx&&billDue(pfx,b.day)>t));
-  const pool=budget-(spent-spentToday)-bills;
-  return{budget,spent,spentToday,bills,left,remain:budget-spent-bills,safe:Math.floor(pool/left-spentToday)};
+  // Tax money sits in the LifeGram purse, so it is not free to spend. What the purse pays for was counted when it was collected.
+  const tax=purseIn(pfx+'-01',t),taxToday=purseIn(t,t);
+  const pool=budget-(spent-spentToday)-bills-(tax-taxToday);
+  return{budget,spent,spentToday,bills,tax,left,remain:budget-spent-bills-tax,safe:Math.floor(pool/left-spentToday-taxToday)};
 }
 // One bar per day of the month. The line is the even daily share of the budget. Tap a day to add to it.
 function skylineHTML(budget){
@@ -349,7 +351,7 @@ function renderQuickHero(){
     const s=safeToSpend(),v=h.querySelector('.ql-safe'),l=h.querySelector('.ql-safe-label'),b=h.querySelector('.ql-safe-sub');
     l.textContent=s.safe>=0?'Safe to spend today':'Over today’s limit by';
     v.textContent=fmt(Math.abs(s.safe));
-    b.textContent=(s.remain>=0?fmt(Math.round(s.remain))+' left of '+fmt(s.budget):fmt(Math.round(-s.remain))+' over your '+fmt(s.budget)+' budget')+', '+s.left+' day'+(s.left>1?'s':'')+' to go'+(s.bills?'. '+fmt(Math.round(s.bills))+' set aside for bills.':'');
+    b.textContent=(s.remain>=0?fmt(Math.round(s.remain))+' left of '+fmt(s.budget):fmt(Math.round(-s.remain))+' over your '+fmt(s.budget)+' budget')+', '+s.left+' day'+(s.left>1?'s':'')+' to go'+(s.bills?'. '+fmt(Math.round(s.bills))+' set aside for bills.':'')+(s.tax?(s.bills?' ':'. ')+fmt(s.tax)+' in the tax purse.':'');
     h.querySelector('.ql-chips').innerHTML=qlChipsHTML();
     h.querySelector('.sky').innerHTML=skylineHTML(s.budget);
   });

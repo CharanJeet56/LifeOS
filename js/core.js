@@ -78,6 +78,7 @@ function setSyncStatus(s){
   const[c,t]=m[s]||m.idle;dot.style.background=c;lbl.textContent=t;
 }
 function saveDB(){
+  try{if(typeof taxSync==='function')taxSync();}catch(e){console.warn('Tax:',e.message);}
   localStorage.setItem(KEY,JSON.stringify(DB));localStorage.setItem(KEY+'_ts',Date.now().toString());
   clearTimeout(syncTimeout);setSyncStatus('syncing');syncTimeout=setTimeout(()=>{syncTimeout=null;pushToDB();},800);
 }
