@@ -1,0 +1,16 @@
+# Supabase local dev
+supabase/.branches
+supabase/.temp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+*.swp
+
+# Personal files: never publish
+*.pdf
+Screenshot*.png
+*.whl

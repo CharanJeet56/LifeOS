@@ -1,0 +1,126 @@
+// LIFEGRAM — writes the small fictional world. The app sends the parties, members and mood.
+// Secret needed: GEMINI_API_KEY (shared with ask-mommo)
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+// Only a signed-in person may use this. The public project key is not enough.
+async function signedIn(req: Request): Promise<boolean> {
+  const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+    headers: { Authorization: req.headers.get("Authorization") || "", apikey: Deno.env.get("SUPABASE_ANON_KEY") || "" },
+  });
+  return r.ok;
+}
+
+// Newest free model first. If it is slow, the next one joins the race and the first good answer wins.
+// A model that fails or stalls rests for ten minutes.
+const MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+const KEY = Deno.env.get("GEMINI_API_KEY") || "";
+const resting: Record<string, number> = {};
+async function callModel(model: string, system: string, contents: any[], cfg: Record<string, unknown>, signal: AbortSignal): Promise<string> {
+  for (const think of model.startsWith("gemini-3") ? [true, false] : [false]) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { ...cfg, ...(think ? { thinkingConfig: { thinkingLevel: "low" } } : {}) } }),
+    });
+    const d = await r.json();
+    if (r.status === 400 && think) continue;
+    if (!r.ok) throw new Error(d?.error?.message || "HTTP " + r.status);
+    const text = (d?.candidates?.[0]?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || "").join("").trim();
+    if (!text) throw new Error("Empty answer (" + (d?.candidates?.[0]?.finishReason || "unknown") + ")");
+    return text;
+  }
+  throw new Error("Request refused");
+}
+function gemini(system: string, contents: any[], cfg: Record<string, unknown>, patience = 6000): Promise<{ text: string; model: string; tried: string[] }> {
+  const awake = MODELS.filter((m) => !(resting[m] > Date.now())), list = awake.length ? awake : MODELS, ctl = new AbortController(), t0 = Date.now(), tried: string[] = [];
+  return new Promise((ok, no) => {
+    let next = 0, open = 0, done = false, timer = 0, last = "No model answered";
+    const stop = setTimeout(() => { if (!done) { done = true; ctl.abort(); no(new Error("temporarily unavailable: " + last)); } }, 100000);
+    const start = () => {
+      clearTimeout(timer);
+      if (done || next >= list.length) return;
+      const model = list[next++]; open++;
+      timer = setTimeout(() => { resting[model] = Date.now() + 6e5; start(); }, patience);
+      callModel(model, system, contents, cfg, ctl.signal).then((text) => {
+        if (done) return;
+        done = true; clearTimeout(timer); clearTimeout(stop); delete resting[model]; ctl.abort();
+        ok({ text, model, tried });
+      }).catch((e) => {
+        open--;
+        if (done) return;
+        last = String((e as Error).message || e); resting[model] = Date.now() + 6e5;
+        tried.push(`${model} after ${Math.round((Date.now() - t0) / 1000)}s: ${last.slice(0, 120)}`); console.warn(tried[tried.length - 1]);
+        if (next < list.length) start();
+        else if (!open) { done = true; clearTimeout(stop); no(new Error(last)); }
+      });
+    };
+    start();
+  });
+}
+
+const S = (p: Record<string, unknown>, required = Object.keys(p)) => ({ type: "object", properties: p, required });
+const L = (items: unknown) => ({ type: "array", items });
+const str = { type: "string" };
+const comments = L(S({ author: str, text: str }));
+const SCHEMA: Record<string, unknown> = {
+  generate: S({ posts: L(S({ author: str, kind: { type: "string", enum: ["controversial", "milestone", "gossip", "fact", "funfact", "news"] }, text: str, comments })) }),
+  reply: S({ comments }),
+  campaign: S({ speeches: L(S({ author: str, promise: str, speech: str })) }),
+  law: S({ votes: L(S({ author: str, vote: { type: "string", enum: ["yes", "no"] }, reason: str })) }),
+};
+const MOOD: Record<string, string> = {
+  gentle: "Warm and teasing. Nobody is harsh.",
+  spicy: "Sharp, dramatic and funny, like a lively parliament.",
+  savage: "Brutal roasts and fierce defences, always comic, never truly cruel.",
+};
+
+function system(w: any, roster: any[]) {
+  return `You write "${w?.name || "The House"}", a tiny fictional parliament and social feed inside a life app. Its citizens react to the real life of Charan, a software engineer in Hyderabad, India. You voice everyone, each strictly in character.
+
+PARTIES: ${JSON.stringify(w?.parties || [])}
+"stance" is what a party does: defends, criticises, gossips, neutral or advises. "popularity" is out of 100.
+CITIZENS (use these exact ids as author, and nobody else): ${JSON.stringify(roster)}
+PRIME MINISTER: ${w?.leader || "none"}
+LAWS IN FORCE: ${JSON.stringify(w?.laws || [])}
+TOPICS TO COVER: ${JSON.stringify(w?.topics || [])}
+MOOD: ${MOOD[w?.heat] || MOOD.spicy}
+
+RULES
+- The citizens are made up. Never bring in real politicians, celebrities or real parties.
+- Numbers about Charan must come from the DATA. Never invent facts about him. Gossip about the citizens themselves (feuds, rivalries, tea-stall scandals) is yours to invent, and may run across posts.
+- Loans and lenders are private. The data calls them "a commitment". Never guess a name, and rarely mention them.
+- No slurs, nothing sexual, nothing about caste, religion, self-harm, his body or his family.
+- Posts up to 280 characters, comments up to 180. Simple Indian English, with a natural Hindi or Telugu word now and then.
+- Plain text, no markdown, no hashtags.
+- Output only JSON that fits the schema.`;
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    if (!(await signedIn(req))) return json({ error: "Sign in to use this." }, 401);
+    if (!KEY) return json({ error: "GEMINI_API_KEY is not set on the server." }, 500);
+    const p = await req.json(), mode = String(p?.mode || "");
+    if (!Object.hasOwn(SCHEMA, mode)) return json({ error: "Invalid mode" }, 400);
+    const roster = (p.roster || []).slice(0, 40), data = "\n\nDATA (JSON):\n" + JSON.stringify(p.context || {}), n = Math.min(8, Math.max(1, +p.count || 4));
+    const ask: Record<string, string> = {
+      generate: `Write ${n} posts for the feed, each by a different citizen. Mix the kinds: "controversial" (his real slips, 3 to 6 comments from different parties), "milestone" (his real wins, 2 to 4 comments), "gossip" (about him or between citizens, 1 to 4 comments), "fact" (a surprising number or pattern worked out from his data, 0 to 2 comments), "funfact" (one true, well established and delightful fact about the world, 0 to 2 comments), "news" (breaking news from inside the House, 0 to 3 comments). Include at least one fact or funfact and one gossip, unless the topics leave them out. Cover the new events first and do not repeat a point.\n\nNEW EVENTS (JSON):\n${JSON.stringify(p.events || [])}`,
+      reply: `Charan just spoke. Write 3 to 7 comments in answer, from different citizens. Anyone in "mentions" answers first. Answer what he actually said and carry the thread forward.\n\nHIS WORDS (JSON):\n${JSON.stringify(p.userPost || {})}\n\nTHE THREAD (JSON, may be null):\n${JSON.stringify(p.postBeingRepliedTo || null)}`,
+      campaign: `An election is on. For each candidate write a "promise": one concrete, checkable habit Charan would follow for 7 days, under 90 characters, starting with a verb, fitted to his data and to the candidate, and a "speech" of up to 260 characters in character. No two promises alike.\n\nCANDIDATES (JSON):\n${JSON.stringify(p.candidates || [])}`,
+      law: `Charan proposes this law for himself: "${String(p.law || "").slice(0, 200)}". Every citizen votes yes or no in character, judging from his data whether it is good and realistic, with a reason of up to 110 characters. It may fail if it is vague, unhealthy or impossible.`,
+    };
+    const { text, model, tried } = await gemini(system(p.world, roster), [{ role: "user", parts: [{ text: ask[mode] + data }] }],
+      { temperature: 1, maxOutputTokens: 8192, responseMimeType: "application/json", responseSchema: SCHEMA[mode] }, 15000);
+    let out: any;
+    try { out = JSON.parse(text.replace(/^```(?:json)?|```$/g, "")); } catch (_e) { return json({ error: "parse: not valid JSON" }, 500); }
+    return json({ ...out, model, tried });
+  } catch (e) {
+    return json({ error: String((e as Error)?.message || e) }, 500);
+  }
+});

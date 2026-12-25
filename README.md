@@ -1,0 +1,115 @@
+# LifeOS
+
+A personal operating system for money, work, study and habits, with an AI coach that reads the real numbers.
+
+LifeOS is a single-page web app that brings expenses, office hours, tasks, study, habits and fitness into one place. It runs on the desktop and as an installed Home Screen app on iPhone.
+
+![LifeOS dashboard](docs/dashboard.png)
+
+**Live:** [lifeos56.netlify.app](https://lifeos56.netlify.app) (private, single-owner sign-in)
+
+*All screenshots use invented data.*
+
+## What it does
+
+| Area | Highlights |
+| --- | --- |
+| **Money** | Type `petrol 200, lunch 120, movie 350`, speak it, or paste a bank SMS. The parser splits, names and categorises each entry. Safe-to-spend is worked out every day after setting bills aside. |
+| **Work** | One-tap office or home shifts, attendance calendar, hours charts, a daily routine, and an update writer that turns logs into a status message. |
+| **Study and tasks** | Give it a goal in one sentence and it writes a dated task plan. Quests, points and ranks are fully editable. |
+| **Autopilot** | Recurring bills, income and tasks add themselves, without duplicates. |
+| **Mommo, the AI coach** | Answers from a snapshot of your own data and links patterns across spending, work, study and habits. |
+| **LifeGram** | A small fictional parliament of AI characters who debate your week, hold elections and vote on the promises you make. |
+| **Reports** | Designed daily, weekly and monthly emails, plus month-on-month analytics. |
+
+<p>
+  <img src="docs/work.png" alt="Office hours and attendance" width="49%">
+  <img src="docs/lifegram.png" alt="LifeGram, the AI parliament" width="49%">
+</p>
+
+![LifeOS on a phone](docs/phone.png)
+
+## How it is built
+
+```mermaid
+flowchart LR
+  A[Browser or installed app<br/>HTML, CSS, JavaScript] -->|email sign-in| B[Supabase Auth]
+  A -->|one JSON document| C[(Postgres<br/>row-level security)]
+  A -->|signed-in calls| D[Edge Functions<br/>Deno, TypeScript]
+  D --> E[Gemini API]
+  F[Scheduled job] --> G[send-report function]
+  G --> C
+  G --> E
+  G --> H[Email]
+```
+
+| Layer | Technology |
+| --- | --- |
+| Front end | Vanilla JavaScript (no framework, no build step), modern CSS, Canvas, Chart.js |
+| Back end | Supabase: Postgres, Auth and Edge Functions in TypeScript on Deno |
+| AI | Google Gemini, called only from the server |
+| Hosting | Netlify, deployed on every push |
+
+## Engineering notes
+
+**Offline first, without losing data.** Every change is saved on the device straight away and synced after a short pause. A returning tab fetches the newest copy before it can write, and a device that has never seen the cloud copy may only read, so an old copy cannot overwrite newer data.
+
+**AI that fails gracefully.** The coach and LifeGram try the newest model first. If it is slow, the next model joins the race and the first good answer wins. A failing model is rested for ten minutes. Core features keep working with no AI at all, because expense parsing and task planning have local fallbacks.
+
+**Private by design.** Row-level security limits the data to one signed-in owner. API keys stay on the server. Sensitive names are masked before anything is sent to the AI or by email.
+
+**A real app on iPhone.** Installed web apps on iOS report the wrong height and slide the page around when the keyboard opens. LifeOS measures the screen, keeps the tab bar anchored, and moves each field above the keyboard before iOS has to.
+
+**A living dashboard, cheaply.** The palace scene is drawn on Canvas and follows the real clock from dawn to night. It stops drawing when it is off screen and respects the reduced-motion setting.
+
+## Project structure
+
+```text
+index.html                  App shell and page templates
+css/                        Base styles, theme and layout layers
+js/
+  core.js                   Data layer, sync, navigation, phone shell
+  quicklog.js               Expense parser and quick log sheet
+  work.js                   Shifts, hours charts, attendance
+  autopilot.js              Recurring bills, income and tasks
+  quests.js                 Points, ranks and one-sentence plans
+  insights.js, reports.js   Analytics and reports
+  mommo.js, lifegram.js     AI coach and AI parliament
+  scene.js                  Canvas scene and dashboard stories
+supabase/
+  functions/                ask-mommo, ask-lifegram, send-report
+  sql/lock_to_owner.sql     Row-level security policy
+```
+
+## Run your own copy
+
+1. Create a Supabase project and a table:
+
+   ```sql
+   create table public.lifeos_data (
+     id text primary key,
+     data jsonb not null default '{}',
+     updated_at timestamptz not null default now()
+   );
+   ```
+
+2. Add one user under **Authentication**, put that user's id into `supabase/sql/lock_to_owner.sql`, and run the file.
+3. Set `SUPA_URL` and `SUPA_KEY` at the top of `js/core.js`, and the report URL in `js/reports.js`, to your own project. The anon key is meant to be public. Access is controlled by the policy in step 2.
+4. Add the server secrets and deploy the functions:
+
+   ```bash
+   supabase secrets set GEMINI_API_KEY=... GMAIL_USER=... GMAIL_APP_PASSWORD=...
+   supabase functions deploy ask-mommo ask-lifegram send-report
+   ```
+
+5. Serve the folder with any static server:
+
+   ```bash
+   npx serve .
+   ```
+
+## Author
+
+**Dandetkar Charan Jeet**, MuleSoft developer in Hyderabad, India
+
+[GitHub](https://github.com/CharanJeet56) · [LinkedIn](https://www.linkedin.com/in/charan-jeeth-95bb0524a)
