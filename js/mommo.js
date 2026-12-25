@@ -185,15 +185,10 @@ function mommoBubble(role,text){
 }
 function appendMommo(role,text){
   const chat=$('#mommo-chat');if(!chat)return null;
-  const {wrap,b}=mommoBubble(role,text);chat.appendChild(wrap);chat.scrollTop=chat.scrollHeight;return b;
+  const {wrap,b}=mommoBubble(role,text);chat.appendChild(wrap);mommoEnd();return b;
 }
 function renderMommo(){
   const chat=$('#mommo-chat');if(!chat)return;
-  const sug=$('#mommo-suggestions');
-  if(sug){
-    const qs=['What should I focus on today?','Plan my week around work, study and rest','How am I doing financially this month?','Roast my spending habits','Am I on track to switch jobs?','What one habit would help me most?'];
-    sug.innerHTML=qs.map(q=>`<button class="btn btn-outline btn-sm" style="font-size:10px" onclick="mommoSuggest(this)">${q}</button>`).join('');
-  }
   chat.innerHTML='';
   const hist=getMommoHistory();
   if(!hist.length){
@@ -201,8 +196,13 @@ function renderMommo(){
   } else {
     hist.forEach(m=>appendMommo(m.role,m.text));
   }
+  setTimeout(mommoEnd,30);
 }
-function mommoSuggest(btn){const inp=$('#mommo-input');if(inp)inp.value=btn.textContent;askMommo();}
+// Keep the newest message in view, just above the box you type in
+function mommoEnd(){
+  const c=$('#content'),i=$('#mommo-input');if(!$('#page-mommo.active')||!c)return;
+  if(document.body.classList.contains('kb'))c.scrollTop+=i.getBoundingClientRect().top-Math.max(innerHeight,document.body.offsetHeight)*.4;else c.scrollTop=c.scrollHeight;
+}
 function clearMommo(){localStorage.removeItem('lifeos_mommo');renderMommo();toast('Chat cleared','info');}
 
 // ── Dashboard quick "Mommo's Take" (cached once per day) ───────
@@ -247,7 +247,8 @@ async function askMommo(){
   appendMommo('user',q);
   mommoBusy=true;const sb=$('#mommo-send');if(sb){sb.disabled=true;sb.textContent='…';}
   const typing=appendMommo('mommo','💭 thinking…');
-  const payload={question:q,context:safeContext(),history:prior.slice(-8)};
+  const look=JSON.parse(mask(JSON.stringify(buildLookup(q,prior))));
+  const payload={question:mask(q),context:{lookup:look,...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text)}))};
   let answer='';
   try{
     let attempt=0;
@@ -269,16 +270,17 @@ async function askMommo(){
         continue;
       }
       // Give up — friendly message
-      if(_isTransient(err)) answer='😮‍💨 Mommo is rate-limited on the free tier right now. Wait ~30–60s and ask again.';
+      const own=lookupAnswer(q,look);
+      if(own)answer=own;
+      else if(_isTransient(err)) answer='😮‍💨 Mommo is rate-limited on the free tier right now. Wait ~30–60s and ask again.';
       else answer=cleanMommoText(err||'Hmm, no response. Check the ask-mommo edge function.');
       break;
     }
   }catch(e){
     answer='⚠️ Could not reach Mommo. Check your connection and try again.';
   }
-  if(typing)typing.textContent=answer;
+  if(typing)typing.textContent=answer;mommoEnd();
   // Only save real answers to history (not transient error notices)
   if(answer && !answer.startsWith('😮')&&!answer.startsWith('⚠️')){const h2=[...h1,{role:'mommo',text:answer}];saveMommoHistory(h2);}
   mommoBusy=false;const s2=$('#mommo-send');if(s2){s2.disabled=false;s2.textContent='Ask';}
-  const chat=$('#mommo-chat');if(chat)chat.scrollTop=chat.scrollHeight;
 }

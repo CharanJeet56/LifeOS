@@ -221,7 +221,8 @@ function initShell(){
   const high=()=>Math.max(innerHeight,document.body.offsetHeight);
   function lift(e){
     const box=e.closest('#modal,.ql-body,#content');if(!box)return;
-    const r=e.getBoundingClientRect(),top=box.getBoundingClientRect().top+20;if(r.bottom>high()*.4||r.top<top)box.scrollTop+=r.top-Math.max(top,Math.min(high()*.2,170));
+    const r=e.getBoundingClientRect(),top=box.getBoundingClientRect().top+20;if(e.id==='mommo-input'){box.scrollTop+=r.top-high()*.4;return;}
+    if(r.bottom>high()*.4||r.top<top)box.scrollTop+=r.top-Math.max(top,Math.min(high()*.2,170));
   }
   const settle=()=>{const e=document.activeElement;if(!touch.matches||!scrollY&&!(window.visualViewport&&visualViewport.offsetTop))return;if(!text(e)||e.getBoundingClientRect().bottom+scrollY<high()*.46)scrollTo(0,0);};
   document.addEventListener('focusin',ev=>{const e=ev.target;if(!touch.matches||!text(e))return;document.body.classList.add('kb');lift(e);[60,250,500].forEach(n=>setTimeout(settle,n));});

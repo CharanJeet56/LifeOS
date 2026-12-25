@@ -56,6 +56,8 @@ flowchart LR
 
 **AI that fails gracefully.** The coach and LifeGram try the newest model first. If it is slow, the next model joins the race and the first good answer wins. A failing model is rested for ten minutes. Core features keep working with no AI at all, because expense parsing and task planning have local fallbacks.
 
+**The app counts, the AI talks.** Language models are poor at counting. When you ask about a month or an item, the app reads the period from the question, searches every record on the device and sends finished answers with it.
+
 **Private by design.** Row-level security limits the data to one signed-in owner. API keys stay on the server. Sensitive names are masked before anything is sent to the AI or by email.
 
 **A real app on iPhone.** Installed web apps on iOS report the wrong height and slide the page around when the keyboard opens. LifeOS measures the screen, keeps the tab bar anchored, and moves each field above the keyboard before iOS has to.
@@ -74,6 +76,7 @@ js/
   autopilot.js              Recurring bills, income and tasks
   quests.js                 Points, ranks and one-sentence plans
   insights.js, reports.js   Analytics and reports
+  lookup.js                 Reads a question, searches the full history, does the maths
   mommo.js, lifegram.js     AI coach and AI social feed
   nation.js                 Elections, governments, laws and the tax purse
   house.js                  Court, Budget Day and protests
