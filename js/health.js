@@ -60,7 +60,7 @@ function computeHealthScore(){
   const p4pct = Math.round(sideInc/sideGoal*100);
 
   // ── Pillar 5: Study Discipline (0-10) ──────────────────────
-  const wa=daysAgo(7);
+  const wa=daysAgo(6);
   // Use local date string for timezone-safe comparison
   const waStr=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
   const studyHrs = DB.studyLog.filter(s=>s.date&&s.date>=waStr).reduce((a,s)=>a+s.hrs,0);

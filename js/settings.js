@@ -46,20 +46,17 @@ function resetModule(){
 }
 
 function saveAutoReset(){
-  DB.settings.autoReset={daily:$('#autoreset-daily').value,weekly:$('#autoreset-weekly').value};
-  saveDB();$('#autoreset-status').textContent='✓ Auto-reset schedule saved.';toast('Schedule saved','good');
+  DB.settings.autoReset={...(DB.settings.autoReset||{}),daily:$('#autoreset-daily').value,weekly:$('#autoreset-weekly').value};
+  DB.settings.autoReset.week=lgMonday();saveDB();$('#autoreset-status').textContent='✓ Auto-reset schedule saved.';toast('Schedule saved','good');
 }
 
+// The last run is stored with the data, so a second device never repeats a reset
 function checkAutoReset(){
-  const ar=DB.settings.autoReset||{};const t=today();const lastCheck=localStorage.getItem('lifeos_last_reset');
-  if(lastCheck===t)return;localStorage.setItem('lifeos_last_reset',t);
-  // Daily
+  const ar=DB.settings.autoReset;if(!ar||!(ar.daily||ar.weekly))return;const t=today(),mon=lgMonday();if(ar.last===t)return;
   if(ar.daily==='timeBlocks')DB.timeBlocks=DB.timeBlocks.filter(b=>b.date===t);
   if(ar.daily==='tasks-done')DB.tasks=DB.tasks.filter(tk=>!tk.done);
-  // Weekly
-  const lastWeekCheck=localStorage.getItem('lifeos_last_week_reset');const weekNum=getWeekNum();
-  if(lastWeekCheck!==String(weekNum)){localStorage.setItem('lifeos_last_week_reset',weekNum);if(ar.weekly==='studyLog')DB.studyLog=[];}
-  saveDB();
+  if(ar.weekly==='studyLog'&&ar.week&&ar.week!==mon)DB.studyLog=[];
+  ar.last=t;ar.week=mon;saveDB();
 }
 function getWeekNum(){const d=new Date();const jan1=new Date(d.getFullYear(),0,1);return Math.ceil((((d-jan1)/86400000)+jan1.getDay()+1)/7);}
 

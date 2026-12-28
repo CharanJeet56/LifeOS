@@ -205,7 +205,7 @@ function agUndo(id){
   agEdit(id,a=>{a.st='undone';});agRefresh();toast('Undone','info');
 }
 function agLogOpen(){
-  const l=DB.agentLog||[];openModal('What Mommo changed',l.length?l.map(x=>`<div class="ag-l"><header><b>${qlDay(ymdLocal(new Date(x.at)))}, ${new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}</b>${x.undone?'<span class="text-dim">Undone</span>':`<button class="btn btn-outline btn-xs" onclick="agUndo('${E(x.id)}');agLogOpen()">Undo</button>`}</header>${x.steps.map(s=>`<p class="${x.undone?'text-dim':''}">${E(s.say)}</p>`).join('')}</div>`).join(''):'<p class="text-dim">Nothing yet. Tell Mommo what to do and approve the steps.</p>');
+  const l=DB.agentLog||[];openModal('What Mommo changed',l.length?l.map(x=>`<div class="ag-l"><header><b>${qlDay(ymdLocal(new Date(x.at)))}, ${new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true})}</b>${x.undone?'<span class="text-dim">Undone</span>':`<button class="btn btn-outline btn-xs" onclick="agUndo('${E(x.id)}');agLogOpen()">Undo</button>`}</header>${x.steps.map(s=>`<p class="${x.undone?'text-dim':''}">${E(s.say)}</p>`).join('')}</div>`).join(''):'<p class="text-dim">Nothing yet. Tell Mommo what to do and approve the steps.</p>');
 }
 function agBadge(){const b=$('#ag-log');if(b)b.hidden=!(DB.agentLog||[]).length;}
 

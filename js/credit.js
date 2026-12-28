@@ -35,13 +35,9 @@ function renderInvPortfolioChart(){
   mkChart('chart-inv-portfolio','doughnut',{labels:keys,datasets:[{data:keys.map(k=>typeMap[k]),backgroundColor:['rgba(134,168,255,.7)','rgba(79,214,160,.7)','rgba(233,196,106,.7)','rgba(195,155,255,.7)','rgba(111,214,211,.7)','rgba(255,125,140,.7)','rgba(255,165,0,.7)'],borderColor:'#1e1332',borderWidth:2}]},{plugins:{legend:{position:'bottom',labels:{color:'#cdbfda',font:{size:9}}}}});
 }
 function renderCreditNetWorth(){
-  const inv=DB.investments.reduce((a,i)=>a+i.amount,0);
-  const debt=DB.debts.filter(d=>d.paid<d.total).reduce((a,d)=>a+(d.total-d.paid),0);
-  const nw=inv-debt;
-  const el=$('#credit-networth');const sub=$('#credit-networth-sub');
-  if(el)el.textContent=fmt(Math.abs(nw));
-  if(el)el.style.color=nw>=0?'var(--green)':'var(--red)';
-  if(sub)sub.textContent=(nw>=0?'📈 Positive':'📉 Negative')+' — '+fmt(inv)+' invested − '+fmt(debt)+' debts';
+  const nw=netWorth(),el=$('#credit-networth'),sub=$('#credit-networth-sub');
+  if(el){el.textContent=fmt(nw);el.style.color=nw>=0?'var(--green)':'var(--red)';}
+  if(sub)sub.textContent=fmt(total(DB.investments,x=>x.current||x.amount))+' invested, '+fmt(DB.settings.balance||0)+' in the bank, '+fmt(total(DB.debts,debtLeft))+' left to pay';
 }
 function calcReturns(){
   const amt=parseFloat($('#ret-amount').value)||0;
@@ -50,7 +46,7 @@ function calcReturns(){
   if(!amt||!pct||!yrs){$('#ret-result').textContent='Fill all fields.';return;}
   const future=amt*Math.pow(1+pct/100,yrs);
   const gain=future-amt;
-  $('#ret-result').innerHTML=`<div class="insight good">₹${fmt(amt)} @ ${pct}%/yr × ${yrs}yr → <strong class="text-green">₹${fmt(Math.round(future))}</strong><br><span class="text-dim">Gain: +₹${fmt(Math.round(gain))}</span></div>`;
+  $('#ret-result').innerHTML=`<div class="insight good">${fmt(amt)} @ ${pct}%/yr × ${yrs}yr → <strong class="text-green">${fmt(Math.round(future))}</strong><br><span class="text-dim">Gain: +${fmt(Math.round(gain))}</span></div>`;
 }
 function addInvestment(){
   const name=$('#inv-name').value.trim();const amount=parseFloat($('#inv-amount').value);
@@ -60,7 +56,7 @@ function addInvestment(){
 }
 function renderInvestments(){
   const tb=$('#inv-tbody');tb.innerHTML='';let total=0;
-  [...DB.investments].reverse().forEach(i=>{total+=i.amount;tb.innerHTML+=`<tr><td><span class="badge badge-inv" style="font-size:9px">${i.type}</span></td><td>${i.name}</td><td class="text-mono">${fmt(i.amount)}</td><td class="text-dim" style="font-size:11px">${i.date}</td><td><button class="del-btn" onclick="delInvestment('${i.id}')">✕</button></td></tr>`;});
+  [...DB.investments].reverse().forEach(i=>{total+=i.amount;tb.innerHTML+=`<tr><td><span class="badge badge-inv" style="font-size:9px">${E(i.type)}</span></td><td>${E(i.name)}</td><td class="text-mono">${fmt(i.amount)}</td><td class="text-dim" style="font-size:11px">${i.date}</td><td><button class="del-btn" onclick="delInvestment('${i.id}')">✕</button></td></tr>`;});
   $('#invest-total').textContent=fmt(total);
 }
 function delInvestment(id){DB.investments=DB.investments.filter(i=>i.id!==id);saveDB();renderInvestments();}

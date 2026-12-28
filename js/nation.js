@@ -5,8 +5,8 @@
 // nobody rules until the result, and purse projects are frozen in between.
 // ═══════════════════════════════════════════════════════════════
 const DAY_MS=864e5,QUIET_DAYS=7,FOREVER='9999-12-31';
-const dtLocal=t=>ymdLocal(new Date(t))+'T'+clock(t);
-const whenText=t=>qlDay(ymdLocal(new Date(t)))+', '+new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+const elValue=(a,b)=>({startD:ymdLocal(new Date(a)),startT:clock(a),endD:ymdLocal(new Date(b)),endT:clock(b)});
+const whenText=t=>qlDay(ymdLocal(new Date(t)))+', '+new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
 const leftText=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?d+'d '+h+'h':h?h+'h '+m%60+'m':m+' min';};
 const lgReporter=()=>(lgActive().find(m=>m.role==='Reporter')||lgPick(lgActive())).id;
 const lgFrom=stance=>{const w=lgWorld(),ids=w.parties.filter(p=>p.stance===stance).map(p=>p.id),l=lgActive().filter(m=>ids.includes(m.party));return lgPick(l.length?l:lgActive()).id;};
@@ -135,9 +135,9 @@ function resign(e){
 
 // ── Elections ──────────────────────────────────────────────────
 const elPhase=e=>Date.now()<e.start?'campaign':Date.now()<e.end?'voting':'counting';
-const elFields=[{k:'start',label:'Voting opens',type:'datetime-local',req:1},{k:'end',label:'Voting closes',type:'datetime-local',req:1},{type:'html',html:'<p class="text-dim text-sm">If there is a president, they step down 7 days before voting opens. After that nobody rules until the result.</p>'}];
+const elFields=[{k:'startD',label:'Voting opens',type:'date',req:1},{k:'startT',label:'at',type:'time',req:1},{k:'endD',label:'Voting closes',type:'date',req:1},{k:'endT',label:'at',type:'time',req:1},{type:'html',html:'<p class="text-dim text-sm">If there is a president, they step down 7 days before voting opens. After that nobody rules until the result.</p>'}];
 function elTimes(o,moving){
-  const s=new Date(o.start).getTime(),e=new Date(o.end).getTime();
+  const s=new Date(o.startD+'T'+o.startT).getTime(),e=new Date(o.endD+'T'+o.endT).getTime();
   if(!s||!e){toast('Pick both times','bad');return null;}
   if(e<=s){toast('Voting must close after it opens','bad');return null;}
   if(e<=Date.now()){toast('The closing time is already over','bad');return null;}
@@ -154,7 +154,7 @@ function lgCallElection(){
   if(w.parties.filter(p=>lgActive().some(m=>m.party===p.id)).length<2){toast('You need two parties with members','bad');return;}
   const d=new Date();d.setDate(d.getDate()+(lgPM()?8:1));d.setHours(9,0,0,0);const c=new Date(d);c.setDate(c.getDate()+1);c.setHours(21,0,0,0);
   const f=w.parties.map(p=>{const l=lgActive().filter(m=>m.party===p.id);return l.length?{k:'c_'+p.id,label:p.name+' candidate',type:'select',opts:[['','Sit this one out'],...l.map(m=>[m.id,m.name+', '+m.role])],def:(l.find(m=>m.role==='Leader')||l[0]).id}:null;}).filter(Boolean);
-  openEditor({title:'Schedule an election',ok:'Announce it',value:{start:dtLocal(d),end:dtLocal(c)},fields:[...elFields,...f],onSave:o=>{
+  openEditor({title:'Schedule an election',ok:'Announce it',value:elValue(d,c),fields:[...elFields,...f],onSave:o=>{
     const cand=w.parties.map(p=>o['c_'+p.id]).filter(Boolean);if(cand.length<2){toast('Pick at least two candidates','bad');return false;}
     const t=elTimes(o);if(!t)return false;
     w.election={id:uid(),...t,cand:cand.map(id=>({id,promise:''})),my:''};
@@ -175,7 +175,7 @@ async function campaign(){
 }
 function lgReschedule(){
   const e=lgWorld().election;if(!e)return;
-  openEditor({title:'Change the dates',value:{start:dtLocal(e.start),end:dtLocal(e.end)},fields:elFields,onSave:o=>{const t=elTimes(o,true);if(!t)return false;Object.assign(e,t);if(Date.now()<e.start)e.opened=0;lgAdd([lgSay(lgReporter(),'news','New election dates. Voting opens '+whenText(t.start)+' and closes '+whenText(t.end)+'.')]);lgElectionTick();saveDB();renderLifeGram();}});
+  openEditor({title:'Change the dates',value:elValue(e.start,e.end),fields:elFields,onSave:o=>{const t=elTimes(o,true);if(!t)return false;Object.assign(e,t);if(Date.now()<e.start)e.opened=0;lgAdd([lgSay(lgReporter(),'news','New election dates. Voting opens '+whenText(t.start)+' and closes '+whenText(t.end)+'.')]);lgElectionTick();saveDB();renderLifeGram();}});
 }
 function lgCancelElection(){
   const w=lgWorld(),e=w.election;if(!e)return;const back=e.left&&lgMember(e.left.pm.id);

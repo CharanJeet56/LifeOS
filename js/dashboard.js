@@ -1,11 +1,12 @@
 function renderDashboard(){
+  if(!$('#page-dashboard').classList.contains('active'))return;  // drawn again when it opens
   const t=today();
   const te=DB.expenses.filter(e=>e.date===t);
   const spent=te.reduce((a,e)=>a+e.amount,0);
   const db=getDailyBudget();
   $('#d-spent').textContent=fmt(spent);
   $('#d-budget-rem').textContent='Daily: '+fmt(db)+' | Left: '+fmt(Math.max(0,db-spent));
-  const wa=daysAgo(7);const waStr_=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
+  const wa=daysAgo(6);const waStr_=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
   const we=DB.expenses.filter(e=>e.date&&e.date>=waStr_);
   const wamt=we.filter(e=>e.tag==='Waste').reduce((a,e)=>a+e.amount,0);
   const tamt=we.reduce((a,e)=>a+e.amount,0);
@@ -33,7 +34,7 @@ function renderDashboard(){
     const done=h.log&&h.log.includes(t);
     const el=document.createElement('div');
     el.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--bg3);border:1px solid var(--border);cursor:pointer;';
-    el.innerHTML=`<div class="habit-check ${done?'done':''}" onclick="toggleHabitToday('${h.id}')">${done?'✓':''}</div><span style="font-size:12px">${h.name}</span>`;
+    el.innerHTML=`<div class="habit-check ${done?'done':''}" onclick="toggleHabitToday('${h.id}')">${done?'✓':''}</div><span style="font-size:12px">${E(h.name)}</span>`;
     hr.appendChild(el);
   });
   if(!DB.habits.length)hr.innerHTML='<div class="text-dim text-sm">Add habits in Tasks & Routine</div>';
@@ -48,7 +49,7 @@ function renderDashboard(){
 }
 function renderInsights(){
   const t=today();const ins=$('#d-insights');ins.innerHTML='';
-  const add=(msg,cls='')=>{const d=document.createElement('div');d.className='insight '+cls;d.innerHTML='<span>'+msg+'</span>';ins.appendChild(d);};
+  const add=(msg,cls='')=>{const d=document.createElement('div');d.className='insight '+cls;d.innerHTML='<span>'+E(msg)+'</span>';ins.appendChild(d);};
   const db=getDailyBudget();
   const sum=(a,b)=>DB.expenses.filter(e=>e.date>a&&e.date<=b&&e.cat!=='EMI').reduce((x,e)=>x+e.amount,0),d=n=>ymdLocal(daysAgo(n));
   const ts=DB.expenses.filter(e=>e.date===t).reduce((a,e)=>a+e.amount,0),w1=sum(d(7),t),w0=sum(d(14),d(7));
@@ -96,6 +97,7 @@ function renderDashCarousel(){
   const body=$('#dash-carousel-body');
   const dots=$('#dash-carousel-dots');
   if(!lbl||!body||!dots)return;
+  if(!body.offsetParent){clearInterval(_dashCarTimer);_dashCarTimer=null;return;}  // switched off in Customise dashboard
 
   const now=new Date();
   const mPfx=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
@@ -110,7 +112,7 @@ function renderDashCarousel(){
   const spentPct=Math.min(100,Math.round(todaySpent/dailyBudget*100));
 
   // Study this week
-  const waStr=(()=>{const d=daysAgo(7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
+  const waStr=(()=>{const d=daysAgo(6);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
   const studyHrs=DB.studyLog.filter(s=>s.date>=waStr).reduce((a,s)=>a+s.hrs,0);
   const studyPct=Math.min(100,Math.round(studyHrs/15*100));
   const lastTopic=(()=>{const l=[...DB.studyLog].reverse().find(s=>s.date>=waStr);return l?l.topic:'—';})();
@@ -166,7 +168,7 @@ function renderDashCarousel(){
       label:'Study this week',
       html:`<div>${bigVal(studyHrs.toFixed(1)+'h','var(--purple)')}<sub style="font-size:11px;color:var(--text3)"> of 15h goal</sub></div>
       ${bar(studyPct,'var(--purple)')}
-      ${row2('Last studied',lastTopic,'var(--cyan)')}
+      ${row2('Last studied',E(lastTopic),'var(--cyan)')}
       ${row2('Remaining',Math.max(0,15-studyHrs).toFixed(1)+'h','var(--text2)')}`
     },
     {

@@ -88,7 +88,7 @@ function buildStories(){
   if(q.length)add('Quests',dn===q.length?'Every quest is done. The court celebrates.':dn?dn+' of '+q.length+' quests done, '+total(q.filter(x=>!x.ok),x=>x.xp)+' XP still waiting':total(q,x=>x.xp)+' XP is waiting for you today',s.next?(s.next[0]-s.xp).toLocaleString('en-IN')+' XP to '+s.next[1]:s.rank,lastDays(7,(x,d)=>questDayXP(d,x)),'See quests',"$('[data-dash=quests]').scrollIntoView({behavior:'smooth',block:'center'})");
   add('Study',sh?sh.toFixed(1)+' hours studied in seven days':'The library has been quiet for seven days',sh>=15?'Weekly goal reached':(15-sh).toFixed(1)+'h to the weekly goal',st,'Log study',"navigate('skills')");
   const wm=lastDays(7,(x,d)=>attMins(DB.corpAttendance[d])/60),ms=monthStats(ymNow());
-  if(DB.shift)add('Work','Your shift is running: '+hm(shiftMins(DB.shift)),'Started at '+clock(DB.shift.start),wm,'Open work',"navigate('corporate')");else if(ms.wfo)add('Work',ms.wfo+' office day'+(ms.wfo>1?'s':'')+' this month',ms.avg?hm(ms.avg)+' on an average day':'',wm,'Open work',"navigate('corporate')");
+  if(DB.shift)add('Work','Your shift is running: '+hm(shiftMins(DB.shift)),'Started at '+clock12(DB.shift.start),wm,'Open work',"navigate('corporate')");else if(ms.wfo)add('Work',ms.wfo+' office day'+(ms.wfo>1?'s':'')+' this month',ms.avg?hm(ms.avg)+' on an average day':'',wm,'Open work',"navigate('corporate')");
   const pg=lgWorld().projects.filter(x=>x.status!=='done').sort((a,b)=>a.cost-b.cost)[0],pl=purseLeft();if(pl>0)add('Tax purse',pg&&pl>=pg.cost?'The purse can pay for '+mask(pg.title):fmt(pl)+' in the tax purse',pg?pl>=pg.cost?'Your own tax money did this':fmt(pg.cost-pl)+' more for '+mask(pg.title):'Give this money a job',null,'Open government',"lgTab='gov';navigate('lifegram')",{money:1});
   const rd=redDesks();if(rd.length){const x=rd[new Date().getDate()%rd.length];add(x.m.name+' says',x.d.name+': '+mask(x.d.text),x.m.quote||'',null,x.d.b,x.d.go.replace(/^closeModal\(\);lgSetTab\('(\w+)'\)/,"lgTab='$1';navigate('lifegram')"),{money:1});}
   const n=nextMoves()[0];if(n)add('Next up',mask(n.ti),mask(n.su),null,n.b,n.go);
@@ -135,14 +135,14 @@ function renderDebate(){
   const el=$('#d-house');if(!el)return;const l=debatePosts();clearTimeout(dbT);if(!l.length){renderHouseList(el);return;}
   const p=l[dbI%l.length],c=p.comments.filter(x=>x.author!=='user'&&!isPrivate(x.text)&&x.ts<=Date.now()).slice(0,3);
   el.innerHTML=`<button class="db" onclick="openPost('${p.id}')"><span class="db-p">${lgFace(p.author)}<span>${lgWho(p.author)}<p>${E(firstLine(p.text,150))}</p></span></span>${c.map((x,i)=>`<span class="db-c ${i%2?'r':''}" style="--i:${i}">${lgFace(x.author,'sm')}<span>${E(x.text.length>110?x.text.slice(0,108)+'…':x.text)}</span></span>`).join('')}</button>`;
-  if(!calm())dbT=setTimeout(()=>{if($('#page-dashboard.active')&&!document.hidden)dbI++;renderDebate();},4200+c.length*2600);
+  if(!calm())dbT=setTimeout(()=>{if(!$('#page-dashboard.active'))return;if(!document.hidden)dbI++;renderDebate();},4200+c.length*2600);
 }
 
 // ── Numbers that roll up when a page opens ─────────────────────
 function rollNumbers(root){
   if(calm()||!root)return;const L=[];
   root.querySelectorAll('.tile b,.pulse b,.ql-safe,.card-val,.rank h2+p,.g3 b,.tl-read b').forEach(e=>{const n=e.firstChild;if(!n||n.nodeType!==3||e.childNodes.length>1)return;const m=n.nodeValue.match(/^(\D*)([\d,]+(?:\.\d+)?)(.*)$/s);if(!m||/[a-z]{3}/i.test(m[3])&&!/ XP/.test(m[3])||m[2].length>11)return;const v=parseFloat(m[2].replace(/,/g,''));if(!(v>0))return;L.push([n,n.nodeValue,m[1],v,m[3],(m[2].split('.')[1]||'').length]);});
-  const t=performance.now(),step=x=>{const p=Math.min(1,(x-t)/850),q=1-Math.pow(1-p,4);L.forEach(([n,full,a,v,z,d])=>{n.nodeValue=p>=1?full:a+(v*q).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})+z;});if(p<1)requestAnimationFrame(step);};if(L.length)requestAnimationFrame(step);
+  const t=performance.now(),step=x=>{const p=Math.max(0,Math.min(1,(x-t)/850)),q=1-Math.pow(1-p,4);L.forEach(([n,full,a,v,z,d])=>{n.nodeValue=p>=1?full:a+(v*q).toLocaleString('en-IN',{minimumFractionDigits:d,maximumFractionDigits:d})+z;});if(p<1)requestAnimationFrame(step);};if(L.length)requestAnimationFrame(step);
 }
 function pageEnter(page){const p=$('#page-'+page);if(!p)return;p.classList.remove('fresh');void p.offsetWidth;p.classList.add('fresh');clearTimeout(pageEnter.t);pageEnter.t=setTimeout(()=>p.classList.remove('fresh'),2600);rollNumbers(p);}
 function xpFly(n,text){if(calm())return;const e=document.createElement('div');e.className='xpfly';e.textContent=(n>0?'+':'')+n+' XP'+(text?' '+text:'');document.body.appendChild(e);setTimeout(()=>e.remove(),1700);}

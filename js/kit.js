@@ -32,6 +32,21 @@ function safeContext(){try{return JSON.parse(mask(JSON.stringify(buildMommoConte
 function toggleBlur(){const p=privacy();p.blur=!p.blur;saveDB();applyBlur();toast(p.blur?'Amounts hidden':'Amounts shown','info');}
 function applyBlur(){const b=!!privacy().blur;document.body.classList.toggle('blur-money',b);const e=$('#eye-btn');if(e){e.innerHTML=ico(b?'eye-off':'eye');e.setAttribute('aria-label',b?'Show amounts':'Hide amounts');}}
 
+// ── Time picker: always 12-hour, on every device ───────────────
+// The hidden input keeps 24-hour "HH:MM", so stored data stays the same.
+const clock12=t=>ampm(toMin(clock(t))),time12=s=>/^\d{1,2}:\d\d/.test(s||'')?ampm(toMin(s)):'';
+function timeField(id,val='',label='Time'){
+  const m=/^\d{1,2}:\d\d/.test(val)?toMin(val):null,h=m==null?'':(Math.floor(m/60)%12||12),n=m==null?'':m%60,p=m!=null&&m>=720?'pm':'am';
+  return`<span class="tp"><input type="hidden" id="${id}" value="${E(val||'')}"/><select aria-label="${E(label)}, hour" onchange="tpSet(this)"><option value="">Hour</option>${Array.from({length:12},(_,i)=>i+1).map(x=>`<option${x===h?' selected':''}>${x}</option>`).join('')}</select><select aria-label="${E(label)}, minutes" onchange="tpSet(this)"><option value="">Min</option>${Array.from({length:60},(_,i)=>`<option value="${i}"${i===n?' selected':''}>${String(i).padStart(2,'0')}</option>`).join('')}</select><button type="button" data-p="${p}" aria-label="${E(label)}, am or pm" onclick="this.dataset.t=1;this.textContent=this.dataset.p=this.dataset.p==='am'?'pm':'am';tpSet(this)">${p}</button></span>`;
+}
+function tpSet(el){
+  const b=el.closest('.tp'),[i,h,m,p]=b.children;
+  if(!h.value){i.value='';m.value='';return;}
+  if(m.value==='')m.value='0';
+  if(!i.value&&!p.dataset.t)p.textContent=p.dataset.p=+h.value===12||+h.value<7?'pm':'am';   // 6 means evening, 9 means morning, until you say otherwise
+  i.value=String(+h.value%12+(p.dataset.p==='pm'?12:0)).padStart(2,'0')+':'+String(m.value).padStart(2,'0');
+}
+
 // ── Editor sheet ───────────────────────────────────────────────
 let edState=null;
 function openEditor(o){
@@ -43,6 +58,7 @@ function openEditor(o){
     let c;
     if(x.type==='select')c=`<select id="${id}">${x.opts.map(p=>{const[a,b]=Array.isArray(p)?p:[p,p];return`<option value="${E(a)}"${String(a)===String(val)?' selected':''}>${E(b)}</option>`;}).join('')}</select>`;
     else if(x.type==='area')c=`<textarea id="${id}" rows="${x.rows||3}" placeholder="${E(x.ph||'')}">${E(val)}</textarea>`;
+    else if(x.type==='time')c=timeField(id,val,x.label);
     else if(x.type==='color')c=`<input id="${id}" type="color" value="${E(val||'#e9c46a')}"/>`;
     else c=`<input id="${id}" type="${x.type||'text'}" ${x.type==='number'?'inputmode="decimal" step="any"':''} value="${E(val)}" placeholder="${E(x.ph||'')}"/>`;
     return`<div class="form-row${full}"><label for="${id}">${x.label}</label>${c}${x.hint?`<small class="hint">${x.hint}</small>`:''}</div>`;
@@ -56,7 +72,7 @@ function edSave(ev){
     let v=x.type==='check'?el.checked:el.value;
     if(x.type==='number')v=v===''?(x.def==null?0:x.def):parseFloat(v);
     if(typeof v==='string')v=v.trim();
-    if(x.req&&!v&&v!==0){toast('Fill in: '+x.label,'bad');el.focus();return;}
+    if(x.req&&!v&&v!==0){toast('Fill in: '+x.label,'bad');(el.type==='hidden'?el.nextElementSibling:el).focus();return;}
     out[x.k]=v;
   }
   if(o.onSave(out)===false)return;
@@ -121,6 +137,7 @@ function initKit(){
     };
   });
   let q=0;new MutationObserver(()=>{if(q)return;q=requestAnimationFrame(()=>{q=0;decorate($('#content'));});}).observe($('#content'),{childList:true,subtree:true});
+  $$('[data-time]').forEach(e=>{e.outerHTML=timeField(e.dataset.time,'',e.dataset.label);});
   decorate($('#content'));applyBlur();
 }
 

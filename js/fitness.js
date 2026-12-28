@@ -19,7 +19,7 @@ function renderFitness(){
   const pb=$('#fit-pro-bar');if(pb)pb.style.width=proPct+'%';
 
   // ── Workouts this week ─────────────────────────────────────
-  const wa=daysAgo(7);const waStr=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
+  const wa=daysAgo(6);const waStr=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
   const weekWorkoutDays=new Set(g.workouts.filter(w=>w.date>=waStr).map(w=>w.date)).size;
   set('fit-workouts',weekWorkoutDays);
 
@@ -66,7 +66,7 @@ function renderFitWorkouts(){
   const vol=todayW.reduce((a,w)=>a+(w.sets*w.reps*(w.weight||1)),0);
   el.innerHTML='<div class="text-dim text-xs mb8" style="font-family:var(--mono)">TODAY · '+todayW.length+' exercises · vol '+vol.toLocaleString('en-IN')+'</div>'+
     todayW.map(w=>`<div class="flex justify-between items-center" style="padding:6px 0;border-bottom:1px solid var(--border)">
-      <div><div style="font-size:13px">${w.name}</div><div class="text-dim" style="font-size:10px">${w.muscle} · ${w.sets}×${w.reps}${w.weight?' @ '+w.weight+'kg':''}</div></div>
+      <div><div style="font-size:13px">${E(w.name)}</div><div class="text-dim" style="font-size:10px">${E(w.muscle)} · ${w.sets}×${w.reps}${w.weight?' @ '+w.weight+'kg':''}</div></div>
       <button class="del-btn" onclick="delWorkout('${w.id}')">✕</button>
     </div>`).join('');
 }
@@ -88,7 +88,7 @@ function renderFitMeals(){
   const t=today();const todayM=DB.gym.meals.filter(m=>m.date===t);
   if(!todayM.length){el.innerHTML='<div class="text-dim text-xs">No meals logged today.</div>';return;}
   el.innerHTML=todayM.map(m=>`<div class="flex justify-between items-center" style="padding:6px 0;border-bottom:1px solid var(--border)">
-      <div><div style="font-size:13px">${m.name}</div><div class="text-dim" style="font-size:10px">${m.type} · ${m.calories} cal · ${m.protein}g protein</div></div>
+      <div><div style="font-size:13px">${E(m.name)}</div><div class="text-dim" style="font-size:10px">${E(m.type)} · ${m.calories} cal · ${m.protein}g protein</div></div>
       <button class="del-btn" onclick="delMeal('${m.id}')">✕</button>
     </div>`).join('');
 }
@@ -141,7 +141,7 @@ function renderFitSupps(){
   el.innerHTML=DB.gym.supps.map(s=>{
     const done=!!log[s.id];
     return `<div class="flex justify-between items-center" style="padding:5px 0;border-bottom:1px solid var(--border)">
-      <div class="flex items-center gap8"><div class="habit-check ${done?'done':''}" style="cursor:pointer" onclick="toggleSupp('${s.id}')">${done?'✓':''}</div><span style="font-size:12px;${done?'color:var(--green)':''}">${s.name}</span></div>
+      <div class="flex items-center gap8"><div class="habit-check ${done?'done':''}" style="cursor:pointer" onclick="toggleSupp('${s.id}')">${done?'✓':''}</div><span style="font-size:12px;${done?'color:var(--green)':''}">${E(s.name)}</span></div>
       <button class="del-btn" onclick="delSupp('${s.id}')">✕</button>
     </div>`;
   }).join('');

@@ -187,7 +187,7 @@ function lgFeed(){
   const l=lgFiltered(all);
   $('#lg-tools').innerHTML=!all.length&&!(DB.lifegram.posts||[]).length?'':lgSel?`<b>${lgSel.size} selected</b><span></span><button class="btn btn-outline btn-sm" onclick="lgSelAll()">All</button><button class="btn btn-red btn-sm" ${lgSel.size?'':'disabled'} onclick="lgSelDel()">${ico('trash')} Delete</button><button class="btn btn-outline btn-sm" onclick="lgSelect(false)">Cancel</button>`:`<span></span><button class="btn btn-outline btn-sm" onclick="lgSelect(true)">Select posts</button><button class="btn btn-outline btn-sm" onclick="lgClear()">${ico('trash')} Clear feed</button>`;$('#lg-tools').classList.toggle('picking',!!lgSel);
   el.innerHTML=l.length?l.slice(0,50).map(lgPostHTML).join(''):`<div class="empty"><h3>${lgFilter?'Nothing under this filter':'The House is waiting'}</h3><p>${lgFilter?'Try another one.':'Say something, or bring in new posts.'}</p></div>`;
-  const nx=(DB.lifegram.posts||[]).filter(p=>p.ts>Date.now()).sort((a,b)=>a.ts-b.ts)[0];$('#lg-next').textContent=nx?'Next post around '+clock(nx.ts):w.every?'':'Automatic posts are off';
+  const nx=(DB.lifegram.posts||[]).filter(p=>p.ts>Date.now()).sort((a,b)=>a.ts-b.ts)[0];$('#lg-next').textContent=nx?'Next post around '+clock12(nx.ts):w.every?'':'Automatic posts are off';
 }
 function lgSetTab(t){lgTab=t;renderLifeGram();const b=$('#lg-tabs .on'),s=$('#lg-tabs');if(b)s.scrollLeft=b.offsetLeft-s.clientWidth/2+b.offsetWidth/2;}
 function renderLifeGram(){

@@ -25,7 +25,7 @@ function applyDash(){const d=dashCfg(),g=$('#dash');d.order.forEach(k=>{const e=
 function editDash(){
   const d=dashCfg();openModal('Customise dashboard','<p class="text-dim mb16">Untick what you don’t need. Use the arrows to change the order.</p>'+d.order.map((k,i)=>`<div class="bill-row"><label class="ed-check" style="flex:1"><input type="checkbox" ${d.off.includes(k)?'':'checked'} onchange="dashToggle('${k}',this.checked)"/><span>${DASH.find(x=>x[0]===k)[1]}</span></label><button class="btn btn-outline btn-xs" aria-label="Up" ${i?'':'disabled'} onclick="dashMove(${i},-1)">↑</button><button class="btn btn-outline btn-xs" aria-label="Down" ${i<d.order.length-1?'':'disabled'} onclick="dashMove(${i},1)">↓</button></div>`).join(''));
 }
-function dashToggle(k,on){const d=dashCfg();d.off=d.off.filter(x=>x!==k);if(!on)d.off.push(k);saveDB();applyDash();}
+function dashToggle(k,on){const d=dashCfg();d.off=d.off.filter(x=>x!==k);if(!on)d.off.push(k);saveDB();applyDash();if(on)renderDashboard();}
 function dashMove(i,n){const o=dashCfg().order;[o[i],o[i+n]]=[o[i+n],o[i]];saveDB();applyDash();const s=$('#modal').scrollTop;editDash();$('#modal').scrollTop=s;}
 
 // ── What a day was worth ───────────────────────────────────────

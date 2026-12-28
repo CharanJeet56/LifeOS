@@ -68,8 +68,8 @@ function renderNextPlan(){
       el.innerHTML='<table class="tbl"><thead><tr><th>✓</th><th>Description</th><th>Type</th><th>Amount</th><th></th></tr></thead><tbody>'+
         p.expenses.map(e=>`<tr style="${e.done?'opacity:.55':''}">
           <td><div class="habit-check ${e.done?'done':''}" style="cursor:pointer" onclick="togglePlanItem('exp','${e.id}')">${e.done?'✓':''}</div></td>
-          <td style="${e.done?'text-decoration:line-through':''}">${e.desc}<div class="text-dim" style="font-size:9px">${e.cat||''}</div></td>
-          <td><span class="badge" style="background:var(--bg3);color:var(--text2);font-size:9px">${e.type}</span></td>
+          <td style="${e.done?'text-decoration:line-through':''}">${E(e.desc)}<div class="text-dim" style="font-size:9px">${E(e.cat||'')}</div></td>
+          <td><span class="badge" style="background:var(--bg3);color:var(--text2);font-size:9px">${E(e.type)}</span></td>
           <td class="text-amber font-mono">${fmt(e.amount)}</td>
           <td><button class="del-btn" onclick="delPlanItem('exp','${e.id}')">✕</button></td>
         </tr>`).join('')+'</tbody></table>';
@@ -85,7 +85,7 @@ function renderNextPlan(){
         p.income.map(i=>`<tr style="${i.done?'opacity:.55':''}">
           <td><div class="habit-check ${i.done?'done':''}" style="cursor:pointer" onclick="togglePlanItem('inc','${i.id}')">${i.done?'✓':''}</div></td>
           <td style="${i.done?'text-decoration:line-through':''}">${i.source}</td>
-          <td><span class="badge" style="background:var(--bg3);color:var(--text2);font-size:9px">${i.type}</span></td>
+          <td><span class="badge" style="background:var(--bg3);color:var(--text2);font-size:9px">${E(i.type)}</span></td>
           <td class="text-green font-mono">${fmt(i.amount)}</td>
           <td><button class="del-btn" onclick="delPlanItem('inc','${i.id}')">✕</button></td>
         </tr>`).join('')+'</tbody></table>';

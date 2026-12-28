@@ -19,7 +19,7 @@ const DESKS={
   skills:['Skills',()=>{const d=total(DB.skills,s=>s.comp),t=total(DB.skills,s=>s.total);return[t?d+' of '+t+' skill steps done':'No skill added yet',t>0&&d/t>=.5,'Open skills',"navigate('skills')"];}],
   late:['Late tasks',()=>{const n=DB.tasks.filter(x=>!x.done&&x.due&&x.due<today()).length;return[n?n+' task'+(n>1?'s are':' is')+' late':'Nothing is late',!n,'Open tasks',"navigate('tasks')"];}],
   due:['Today’s plan',()=>{const n=DB.tasks.filter(x=>!x.done&&x.due===today()).length,o=DB.tasks.filter(x=>!x.done).length;return[n?n+' task'+(n>1?'s':'')+' due today':o?'Nothing due today, '+o+' still open':'The list is empty',n<=4,'Plan the day',"navigate('tasks')"];}],
-  wins:['Finished tasks',()=>{const n=DB.tasks.filter(x=>x.done&&x.doneDate>=ymdLocal(daysAgo(7))).length;return[n+' task'+(n===1?'':'s')+' finished in 7 days',n>=3,'Open tasks',"navigate('tasks')"];}],
+  wins:['Finished tasks',()=>{const n=DB.tasks.filter(x=>x.done&&x.doneDate>ymdLocal(daysAgo(7))).length;return[n+' task'+(n===1?'':'s')+' finished in 7 days',n>=3,'Open tasks',"navigate('tasks')"];}],
   habits:['Habits',()=>{const n=DB.habits.length,k=DB.habits.filter(h=>(h.log||[]).includes(today())).length;return[n?k+' of '+n+' habits done today':'No habit added yet',n>0&&k>=n/2,'Open habits',"navigate('tasks')"];}],
   hours:['Office hours',()=>{const m=monthStats(ymNow());return[m.avg?hm(m.avg)+' on a usual office day':'No office hours this month',!m.avg||m.avg<=600,'Open work',"navigate('corporate')"];}],
   score:['Life score',()=>{const s=computeHealthScore().score;return[s+' out of 100',s>=60,'See dashboard',"navigate('dashboard')"];}],

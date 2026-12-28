@@ -54,15 +54,26 @@ function shiftEnd(){
   DB.shift=null;saveDB();renderWork();renderDashboard();toast('Day finished: '+hm(m),'good');
 }
 function shiftFix(){const s=DB.shift;openEditor({title:'Correct the start time',value:{t:clock(s.start),type:s.type},fields:[{k:'t',label:'Started at',type:'time',req:1},{k:'type',label:'Where',type:'select',opts:[['wfo','Office'],['wfh','Home']]}],onSave:o=>{const d=new Date(s.date+'T'+o.t);if(d>new Date()){toast('That time is still ahead','bad');return false;}s.start=+d;s.type=o.type;saveDB();renderShift();}});}
+function shiftLate(){
+  const s=DB.shift,st=toMin(clock(s.start)),tg=workCfg().set.dailyMins;
+  openEditor({title:'When did you leave?',value:{t:clock(s.start+tg*6e4)},fields:[{k:'t',label:'Left at',type:'time',req:1,full:1}],ok:'Finish that day',onSave:o=>{
+    const m=(toMin(o.t)-st+1440)%1440;if(m>1080||!m){toast('That is not a possible work day','bad');return false;}
+    const old=DB.corpAttendance[s.date];DB.corpAttendance[s.date]={...(isMap(old)?old:{}),type:s.type,mins:Math.max(0,Math.min(1080,m-Math.round(s.rest/6e4))),in:clock(s.start),out:o.t,rest:Math.round(s.rest/6e4)};
+    DB.shift=null;saveDB();renderWork();renderDashboard();toast(qlDay(s.date)+' is saved','good');
+  }});
+}
 function renderShift(){
   const el=$('#shift');if(!el)return;clearInterval(shiftTick);const s=DB.shift,a=DB.corpAttendance[today()],tg=workCfg().set.dailyMins;
   const draw=()=>{
     const m=shiftMins(DB.shift),p=Math.min(1,m/tg),left=tg-m;
     $('#shift-time').textContent=Math.floor(m/60)+':'+String(Math.floor(m%60)).padStart(2,'0');$('#shift-arc').style.strokeDashoffset=314*(1-p);
-    $('#shift-sub').textContent=DB.shift.restAt?'On a break':left>0?'Free at '+clock(Date.now()+left*6e4):hm(-left)+' past your '+hm(tg);
+    $('#shift-sub').textContent=DB.shift.restAt?'On a break':left>0?'Free at '+clock12(Date.now()+left*6e4):hm(-left)+' past your '+hm(tg);
   };
-  el.innerHTML=s?`<div class="shift-dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle id="shift-arc" cx="60" cy="60" r="50"/></svg><b id="shift-time"></b></div><div><h3>${s.type==='wfo'?'Office day':'Home day'} since ${clock(s.start)}</h3><p id="shift-sub"></p><div class="flex gap8 flex-wrap"><button class="btn btn-amber btn-sm" onclick="shiftEnd()">Finish day</button><button class="btn btn-outline btn-sm" onclick="shiftBreak()">${s.restAt?'Back to work':'Take a break'}</button><button class="btn btn-outline btn-sm" onclick="shiftFix()">Fix time</button></div></div>`
-    :`<div class="shift-dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle id="shift-arc" cx="60" cy="60" r="50" style="stroke-dashoffset:${314*(1-Math.min(1,attMins(a)/tg))}"/></svg><b>${a?hm(attMins(a)):'Ready'}</b></div><div><h3>${a?'Today is marked '+attType(a).toUpperCase():'Start your day'}</h3><p>${a?(a.in?a.in+' to '+(a.out||'now'):'Start again to add more time.'):'One tap marks attendance and counts your hours.'}</p><div class="flex gap8 flex-wrap"><button class="btn btn-amber btn-sm" onclick="shiftStart('wfo')">Office</button><button class="btn btn-outline btn-sm" onclick="shiftStart('wfh')">Home</button></div></div>`;
+  if(s&&s.date<today()&&shiftMins(s)>720){  // forgot to finish yesterday
+    el.innerHTML=`<div class="shift-dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/></svg><b>?</b></div><div><h3>You did not finish ${qlDay(s.date).replace(/^\w/,c=>c.toLowerCase())}</h3><p>You started at ${clock12(s.start)}. When did you leave?</p><div class="flex gap8 flex-wrap"><button class="btn btn-amber btn-sm" onclick="shiftLate()">Set the time</button><button class="btn btn-outline btn-sm" onclick="DB.shift=null;saveDB();renderShift()">Discard</button></div></div>`;return;
+  }
+  el.innerHTML=s?`<div class="shift-dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle id="shift-arc" cx="60" cy="60" r="50"/></svg><b id="shift-time"></b></div><div><h3>${s.type==='wfo'?'Office day':'Home day'} since ${clock12(s.start)}</h3><p id="shift-sub"></p><div class="flex gap8 flex-wrap"><button class="btn btn-amber btn-sm" onclick="shiftEnd()">Finish day</button><button class="btn btn-outline btn-sm" onclick="shiftBreak()">${s.restAt?'Back to work':'Take a break'}</button><button class="btn btn-outline btn-sm" onclick="shiftFix()">Fix time</button></div></div>`
+    :`<div class="shift-dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50"/><circle id="shift-arc" cx="60" cy="60" r="50" style="stroke-dashoffset:${314*(1-Math.min(1,attMins(a)/tg))}"/></svg><b>${a?hm(attMins(a)):'Ready'}</b></div><div><h3>${a?'Today is marked '+attType(a).toUpperCase():'Start your day'}</h3><p>${a?(a.in?time12(a.in)+' to '+(time12(a.out)||'now'):'Start again to add more time.'):'One tap marks attendance and counts your hours.'}</p><div class="flex gap8 flex-wrap"><button class="btn btn-amber btn-sm" onclick="shiftStart('wfo')">Office</button><button class="btn btn-outline btn-sm" onclick="shiftStart('wfh')">Home</button></div></div>`;
   if(s){draw();shiftTick=setInterval(()=>{if(!DB.shift||!$('#shift-time')){clearInterval(shiftTick);return;}draw();},15000);}
 }
 
@@ -218,11 +229,13 @@ function editCalDay(ds){
   openEditor({title:qlDay(ds),value:{type:attType(v),h:Math.floor(m/60)||'',m:m%60||'',in:v.in,out:v.out,note:v.note},fields:[{k:'type',label:'Type',type:'select',opts:[['','Not marked'],['wfo','Office'],['wfh','Home'],['leave','Leave'],['holiday','Holiday']]},{k:'note',label:'Note'},{k:'in',label:'In',type:'time'},{k:'out',label:'Out',type:'time'},{k:'h',label:'Hours',type:'number',hint:'Filled from in and out if left empty.'},{k:'m',label:'Minutes',type:'number'},{type:'html',html:`<button type="button" class="btn btn-outline btn-sm" onclick="closeModal();openDay('${ds}')">See everything from this day</button>`}],
     onSave:o=>{
       if(!o.type)delete DB.corpAttendance[ds];
-      else{let mins=(o.h||0)*60+(o.m||0);if(!mins&&o.in&&o.out){const T=s=>{const[a,b]=s.split(':').map(Number);return a*60+b;};mins=(T(o.out)-T(o.in)+1440)%1440;}
-        const r={type:o.type,mins};['in','out','note'].forEach(k=>{if(o[k])r[k]=o[k];});DB.corpAttendance[ds]=r;}
+      else{let mins=Math.min(1440,(o.h||0)*60+(o.m||0));const moved=o.in!==(v.in||'')||o.out!==(v.out||'');  // new times change the hours, unless you typed hours too
+        if(o.in&&o.out&&(!mins||(moved&&mins===m)))mins=Math.max(0,(toMin(o.out)-toMin(o.in)+1440)%1440-(v.rest||0));
+        if(o.type!=='wfo'&&o.type!=='wfh')mins=0;
+        const r={type:o.type,mins,...(v.rest?{rest:v.rest}:{})};['in','out','note'].forEach(k=>{if(o[k])r[k]=o[k];});DB.corpAttendance[ds]=r;}
       saveDB();renderCorpCalendar();renderCorpTimeline();renderShift();renderHealthScore();toast('Attendance saved','good');
     }});
 }
 function editWorkTargets(){openEditor({title:'Work targets',value:{...workCfg().set,h:workCfg().set.dailyMins/60},fields:[{k:'h',label:'Hours in a day',type:'number',req:1},{k:'officePerWeek',label:'Office days a week',type:'number'},{k:'leaveQuota',label:'Leave days a year',type:'number'}],onSave:o=>{Object.assign(workCfg().set,{dailyMins:Math.max(60,o.h*60),officePerWeek:Math.min(7,o.officePerWeek),leaveQuota:o.leaveQuota});saveDB();renderWork();}});}
-function exportAttendance(){saveFile('attendance-'+calYear+'.csv',toCSV([['Date','Type','Hours','In','Out','Note'],...Object.entries(DB.corpAttendance).filter(([d])=>d.startsWith(String(calYear))).sort().map(([d,v])=>[d,TYPE_NAME[attType(v)]||attType(v),(attMins(v)/60).toFixed(2),v.in,v.out,v.note])]),'text/csv');}
+function exportAttendance(){saveFile('attendance-'+calYear+'.csv',toCSV([['Date','Type','Hours','In','Out','Note'],...Object.entries(DB.corpAttendance).filter(([d])=>d.startsWith(String(calYear))).sort().map(([d,v])=>[d,TYPE_NAME[attType(v)]||attType(v),(attMins(v)/60).toFixed(2),time12(v.in),time12(v.out),v.note])]),'text/csv');}
 function renderWork(){wkDate=wkDate||today();renderShift();renderRoutine();writeUpdate(updRange);renderCorpLogs();renderIssues();renderCorpTimeline();renderCorpCalendar();}

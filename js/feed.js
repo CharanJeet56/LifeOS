@@ -70,7 +70,7 @@ function renderLifeFeed(){
   $('#lf-moodline').innerHTML=ms.length?`<div class="moodbars">${md.map((m,i)=>`<i title="${qlDay(w30[i])}" style="height:${m?m*20:4}%;${m?'background:'+(m>=4?'var(--green)':m>=3?'var(--amber)':'var(--red)'):''}" onclick="openDay('${w30[i]}')"></i>`).join('')}</div><p class="text-dim text-sm">Mood over 30 days</p>`:'<p class="text-dim">Pick a face when you post to see your mood over time.</p>';
 }
 async function ffReflect(b){
-  b.disabled=true;b.textContent='Reading your week…';const l=DB.posts.filter(p=>p.date>ymdLocal(daysAgo(14))&&!p.archived&&!p.private).map(p=>p.date+(p.mood?' mood '+p.mood+'/5':'')+': '+p.text.slice(0,300));
+  b.disabled=true;b.textContent='Reading your week…';const l=DB.posts.filter(p=>p.date>ymdLocal(daysAgo(14))&&!p.archived&&!p.private).map(p=>p.date+(p.mood?' mood '+p.mood+'/5':'')+': '+String(p.text||'').slice(0,300));
   if(!l.length)toast('Write a few posts first','bad');else try{const a=await qlAsk('Here are my recent journal entries. In 4 to 6 warm, honest sentences tell me the themes you notice, one thing to be proud of, and one gentle question to think about. Do not diagnose or label me.\n'+l.join('\n'),{});openModal('Your last two weeks',`<div class="ai-out" style="margin:0">${E(a)}</div><button class="btn btn-outline mt16" onclick="closeModal()">Close</button>`);}catch(e){toast(_isTransient(e.message)?'Mommo is at the free limit. Try in a minute.':e.message,'bad');}
   b.disabled=false;b.textContent='Reflect on my last two weeks';
 }

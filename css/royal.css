@@ -50,7 +50,7 @@ em{font-style:normal}
 .tile b{display:block;font:400 21px/1.25 var(--rozha);overflow-wrap:anywhere}
 .tile small{color:var(--text3);font-size:13px;line-height:1.35;display:block}
 .tile.bad b{color:var(--red)}.tile.good b{color:var(--green)}
-.intel{display:grid;grid-template-columns:repeat(4,1fr) 150px;gap:10px;margin-bottom:16px}
+.intel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 150px;gap:10px;margin-bottom:16px}
 .intel .tile{background:var(--bg2);border:1px solid var(--hair)}
 .tile.ask{color:var(--amber);text-align:left;cursor:pointer;border-style:dashed!important}.tile.ask b{font-size:18px}
 .mon{display:inline-flex;align-items:center;gap:4px;color:var(--text)}.mon span{min-width:112px;text-align:center;font-weight:600}
@@ -210,7 +210,7 @@ body.blur-money :is(.money,.ql-safe,.ql-safe-sub,.card-val,.sky-lim em,#exp-tbod
 @media(max-height:560px){.lock-box{margin-bottom:0!important}#lock-screen::after{height:16vh}#lock-screen::before{display:none}}
 #lock-screen:has(#signin:not([hidden])) .lock-clock{font-size:64px}
 
-@media(max-width:1199px){#dash>[data-dash=score],#dash>[data-dash=quests]{grid-column:span 12}#dash>[data-dash=upcoming],#dash>[data-dash=house]{grid-column:span 6}#dash>[data-dash=mommo]{grid-column:span 12}.intel{grid-template-columns:repeat(2,1fr)}.tile.ask{grid-column:1/-1;display:flex;gap:8px;align-items:center}.tile.ask small{display:inline}.cal-wrap{grid-template-columns:1fr}}
+@media(max-width:1199px){#dash>[data-dash=score],#dash>[data-dash=quests]{grid-column:span 12}#dash>[data-dash=upcoming],#dash>[data-dash=house]{grid-column:span 6}#dash>[data-dash=mommo]{grid-column:span 12}.intel{grid-template-columns:repeat(2,minmax(0,1fr))}.tile.ask{grid-column:1/-1;display:flex;gap:8px;align-items:center}.tile.ask small{display:inline}.cal-wrap{grid-template-columns:1fr}}
 @media(max-width:900px){.feed-cols{grid-template-columns:minmax(0,1fr)}#cmd-btn span{display:none}}
 @media(max-width:768px){
   #dash{gap:12px}#dash>*{grid-column:1/-1!important}#moves{grid-template-columns:1fr;gap:10px}

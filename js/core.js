@@ -38,6 +38,8 @@ let syncTimeout=null;
 let cloudLoaded=false; // true once this device has seen the latest cloud copy
 try{DB=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){DB={};}
 
+const lDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 function initDB(d){
   DB=d||{};
   DB.expenses=DB.expenses||[];DB.income=DB.income||[];DB.investments=DB.investments||[];
@@ -67,6 +69,33 @@ function initDB(d){
   DB.lifegram.lastGen=DB.lifegram.lastGen||0;
   DB.settings=DB.settings||{budget:15000,dailyBudget:0,sideGoal:10000,balance:0,autoReset:{}};
   DB.settings.dailyBudget=DB.settings.dailyBudget||0;
+  tidyDB();
+}
+// Fills holes in old or imported entries, so no screen ever shows "undefined" or "NaN"
+const TIDY={
+  expenses:{desc:'Expense',amount:0,cat:'Other',tag:'Need'},income:{amount:0,type:'other'},investments:{name:'Investment',type:'Other',amount:0},
+  debts:{label:'Commitment',total:0,paid:0,emi:0,emiLog:[]},skills:{name:'Topic',total:1,comp:0},studyLog:{hrs:0,topic:'Study'},
+  tasks:{title:'Task',cat:'personal',priority:'medium',done:false},habits:{name:'Habit',log:[]},timeBlocks:{label:'Block',start:'09:00',end:'10:00'},
+  goals:{name:'Goal',target:0,saved:0},familySupport:{name:'Family',amount:0},students:{name:'Student',fee:0},courses:{name:'Course'},splits:{person:'Someone',amount:0},
+  corpLogs:{text:'Work',status:'completed'},posts:{text:'',ts:0},bills:{desc:'Bill',amount:0,day:1,cat:'Other',tag:'Need'},autoIncome:{desc:'Income',amount:0,day:1,type:'other'},autoTasks:{title:'Task',every:'week',dow:'1',cat:'personal',priority:'medium'},
+};
+const DATED=['expenses','income','investments','studyLog','timeBlocks','corpLogs','posts','splits'];
+function tidyDB(){
+  const day=ts=>{const d=ts?new Date(+ts):null;return d&&!isNaN(d)?lDay(d):today();};
+  for(const k in TIDY){
+    if(!DB[k])continue;if(!Array.isArray(DB[k])){DB[k]=[];continue;}
+    if(DB[k].some(x=>!isMap(x)))DB[k]=DB[k].filter(isMap);
+    const d=TIDY[k];DB[k].forEach((x,i)=>{
+      if(x.id==null)x.id=k+'-'+i+'-'+(x.date||'')+'-'+(x.amount||x.name||'');
+      for(const f in d){const v=x[f];if(v==null||v==='')x[f]=Array.isArray(d[f])?[]:d[f];else if(typeof d[f]==='number'&&(typeof v!=='number'||!isFinite(v)))x[f]=parseFloat(v)||d[f];else if(Array.isArray(d[f])&&!Array.isArray(v))x[f]=[];}
+      if(DATED.includes(k)&&!/^\d{4}-\d\d-\d\d/.test(x.date||''))x.date=day(x.ts);
+      if((k==='bills'||k==='autoIncome')&&!x.last)x.last=today().slice(0,7);   // never log old months by surprise
+    });
+  }
+  DB.habits.forEach(h=>{if(new Set(h.log).size!==h.log.length)h.log=[...new Set(h.log)];});
+  if(DB.cibilHistory.some(c=>!isMap(c)||!(c.score>0)))DB.cibilHistory=DB.cibilHistory.filter(c=>isMap(c)&&c.score>0);
+  DB.cibilHistory.forEach(c=>{c.date=c.date||today();});
+  ['workouts','meals','weights'].forEach(k=>{if(!Array.isArray(DB.gym[k]))DB.gym[k]=[];DB.gym[k].forEach((x,i)=>{x.id=x.id||k+i;x.date=x.date||today();if(k!=='weights')x.name=x.name||'Item';(k==='meals'?['calories','protein']:k==='weights'?['kg']:['sets','reps','weight']).forEach(f=>{x[f]=+x[f]||0;});});});
 }
 initDB(DB);
 
@@ -84,15 +113,16 @@ const BASE='lifeos_base',BASE_AT='lifeos_base_at';
 // 'lifeos_fresh' marks a device that has not seen the cloud copy yet. Until it has, it may only read.
 const FRESH='lifeos_fresh';
 const putLocal=(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){console.warn('Storage full:',k);return false;}};
-function saveLocal(){const s=JSON.stringify(DB);if(!putLocal(KEY,s)){localStorage.removeItem(BASE);putLocal(KEY,s);}return s;}
-function setBase(json,at){localStorage.setItem(BASE_AT,at);if(!putLocal(BASE,json))localStorage.removeItem(BASE);}
+// When this device runs out of room, old daily copies go first
+function keepLocal(k,v){if(putLocal(k,v))return true;localStorage.removeItem('lifeos_snaps');return putLocal(k,v);}
+function saveLocal(){const s=JSON.stringify(DB);if(!keepLocal(KEY,s)){localStorage.removeItem(BASE);keepLocal(KEY,s);}return s;}
+function setBase(json,at){localStorage.setItem(BASE_AT,at);if(!keepLocal(BASE,json))localStorage.removeItem(BASE);}
 const isDirty=()=>localStorage.getItem(BASE)!==JSON.stringify(DB);
 function saveDB(){
   try{if(typeof taxSync==='function')taxSync();}catch(e){console.warn('Tax:',e.message);}
   saveLocal();localStorage.setItem(KEY+'_ts',Date.now().toString());
   clearTimeout(syncTimeout);setSyncStatus('syncing');syncTimeout=setTimeout(()=>{syncTimeout=null;pushToDB();},800);
 }
-const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const canon=x=>Array.isArray(x)?'['+x.map(canon).join()+']':isMap(x)?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join()+'}':JSON.stringify(x===undefined?null:x);
 const mergeId=x=>isMap(x)&&x.id!=null?'#'+x.id:canon(x);
 // b: the last shared copy, m: mine, t: theirs. Only real changes count, and an edit beats a delete.
@@ -204,7 +234,7 @@ setInterval(async()=>{
 // UTILS
 // ═══════════════════════════════════════════════════════════════
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function fmt(n){return '₹'+Number(n||0).toLocaleString('en-IN');}
+function fmt(n){n=Number(n)||0;return(n<0?'−':'')+'₹'+Math.abs(n).toLocaleString('en-IN',{maximumFractionDigits:2});}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
 let toastT;
 function toast(msg,type='info'){
@@ -276,7 +306,7 @@ function restoreCurrentPage(){
 // ═══════════════════════════════════════════════════════════════
 function updateClock(){
   const now=new Date();
-  $('#live-clock').textContent=now.toTimeString().slice(0,8);
+  $('#live-clock').textContent=now.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',second:'2-digit',hour12:true});
   $('#topbar-date').textContent=now.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
   const lc=$('#lock-clock');if(lc){lc.textContent=now.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s*[ap]m/i,'');$('#lock-date').textContent=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'});}
   $('#sidebar-date').textContent=now.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});

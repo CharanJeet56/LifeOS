@@ -63,10 +63,10 @@ function getMonthData(val){
   return{mi,total,waste,savings,me,y,m:m-1};
 }
 
-function fmtDiff(cur,prev){
+function fmtDiff(cur,prev,lessIsGood){
   if(!prev)return'';
   const diff=cur-prev;const pct=prev?Math.round(Math.abs(diff)/prev*100):0;
-  const sign=diff>=0?'+':'';const col=diff>0?'var(--green)':'var(--red)';
+  const sign=diff>=0?'+':'';const col=(diff>0)!==!!lessIsGood?'var(--green)':'var(--red)';
   return`<span style="font-size:10px;color:${col};font-family:var(--mono)">${sign}${fmt(diff)} (${pct}%)</span>`;
 }
 
@@ -81,8 +81,8 @@ function renderFinAnalytics(){
   $('#an-savings-pct').textContent=mi?Math.round(savings/mi*100)+'%':'0%';
   if(cmp){
     $('#an-income-cmp').innerHTML=fmtDiff(mi,cmp.mi)||'';
-    $('#an-spent-cmp').innerHTML=fmtDiff(total,cmp.total)||'';
-    $('#an-waste-cmp').innerHTML=fmtDiff(waste,cmp.waste)||'';
+    $('#an-spent-cmp').innerHTML=fmtDiff(total,cmp.total,true)||'';
+    $('#an-waste-cmp').innerHTML=fmtDiff(waste,cmp.waste,true)||'';
     $('#an-savings-cmp').innerHTML=fmtDiff(savings,cmp.savings)||'';
   } else {
     ['#an-income-cmp','#an-spent-cmp','#an-waste-cmp','#an-savings-cmp'].forEach(id=>{const el=$(id);if(el)el.innerHTML='';});
@@ -163,7 +163,7 @@ function renderCorpAnalytics(){
 
 // ── Learning ──────────────────────────────────────────────────
 function renderLearnAnalytics(){
-  const waStr=(()=>{const d=daysAgo(7);return lDateStr(d);})();
+  const waStr=(()=>{const d=daysAgo(6);return lDateStr(d);})();
   const sh=DB.studyLog.filter(s=>s.date&&s.date>=waStr).reduce((a,s)=>a+s.hrs,0);
   const total=DB.studyLog.reduce((a,s)=>a+s.hrs,0);
   const done=DB.skills.reduce((a,s)=>a+s.comp,0);
@@ -186,9 +186,9 @@ function renderLearnAnalytics(){
   // 8-week trend
   const wLabels=[];const wData=[];
   for(let i=7;i>=0;i--){
-    const s=daysAgo(i*7);const e=daysAgo((i-1)*7);
+    const s=daysAgo(i*7+6);const e=daysAgo(i*7);
     const sStr=lDateStr(s);const eStr=lDateStr(e);
-    const hrs=DB.studyLog.filter(x=>x.date&&x.date>=sStr&&x.date<eStr).reduce((a,x)=>a+x.hrs,0);
+    const hrs=DB.studyLog.filter(x=>x.date&&x.date>=sStr&&x.date<=eStr).reduce((a,x)=>a+x.hrs,0);
     wLabels.push(s.toLocaleDateString('en-IN',{month:'short',day:'2-digit'}));wData.push(Math.round(hrs*10)/10);
   }
   mkChart('chart-study-trend','line',{labels:wLabels,datasets:[{label:'Hours/Week',data:wData,borderColor:'#6fd6d3',backgroundColor:'rgba(111,214,211,.1)',fill:true,tension:.4,pointRadius:3}]},{plugins:{legend:{display:false}}});
@@ -256,10 +256,10 @@ function renderInvAnalytics(){
 
   const list=$('#an-inv-list');list.innerHTML='';list.className='analytics-card-grid';
   debts.forEach(d=>{
-    const p=Math.round(d.paid/d.total*100);const rem=Math.max(0,d.total-d.paid);
+    const p=d.total?Math.round(d.paid/d.total*100):0;const rem=Math.max(0,d.total-d.paid);
     const isConq=d.paid>=d.total;
     list.innerHTML+=`<div class="card" style="${isConq?'border-color:var(--green)':''}">
-      <div class="card-title" style="${isConq?'color:var(--green)':''}">${d.label}${isConq?' ✓':''}</div>
+      <div class="card-title" style="${isConq?'color:var(--green)':''}">${E(d.label)}${isConq?' ✓':''}</div>
       <div class="flex justify-between text-sm mb8"><span class="${isConq?'text-green':'text-red'} text-mono">${isConq?'Conquered':fmt(rem)+' left'}</span><span class="text-amber">${p}%</span></div>
       <div class="prog-wrap" style="height:8px"><div class="prog-fill green" style="width:${p}%"></div></div>
       <div class="text-dim text-xs mt8">EMI: ${fmt(d.emi)}/mo${rem&&d.emi?' · ~'+Math.ceil(rem/d.emi)+' months':''}</div>
@@ -346,7 +346,7 @@ function renderGoalsAnalytics(){
     const dl=g.date?Math.ceil((new Date(g.date)-new Date())/86400000):null;
     const monthlyNeeded=dl&&dl>0&&rem>0?fmt(Math.ceil(rem/(dl/30))):null;
     list.innerHTML+=`<div class="card">
-      <div class="card-title">${g.name}</div>
+      <div class="card-title">${E(g.name)}</div>
       <div class="flex justify-between text-sm mb8"><span class="text-green text-mono">${fmt(g.saved)}</span><span class="text-amber">${p}%</span></div>
       <div class="prog-wrap" style="height:8px"><div class="prog-fill ${p>=100?'green':''}" style="width:${Math.min(100,p)}%"></div></div>
       <div class="text-dim text-xs mt8">${fmt(rem)} left${dl!==null?' · '+(dl>0?dl+'d remaining':'⚠️ Overdue!'):''}${monthlyNeeded?'<br>Need '+monthlyNeeded+'/mo':''}</div>
@@ -360,7 +360,7 @@ function renderOverallAnalytics(){
   const mi=DB.income.filter(i=>i.date&&i.date.startsWith(mPfx)).reduce((a,i)=>a+i.amount,0);
   const me=DB.expenses.filter(e=>e.date&&e.date.startsWith(mPfx)).reduce((a,e)=>a+e.amount,0);
   const inv=DB.investments.reduce((a,i)=>a+i.amount,0);
-  const nw=mi-me+inv;$('#an-networth').textContent=fmt(Math.max(0,nw));
+  $('#an-networth').textContent=fmt(netWorth());
 
   const habits=DB.habits;
   const hScore=habits.length?Math.round(habits.reduce((a,h)=>{
@@ -370,7 +370,7 @@ function renderOverallAnalytics(){
   },0)/habits.length*100):0;
   $('#an-habit-score').textContent=hScore+'%';
 
-  const waStr=lDateStr(daysAgo(7));
+  const waStr=lDateStr(daysAgo(6));
   const sh=DB.studyLog.filter(s=>s.date&&s.date>=waStr).reduce((a,s)=>a+s.hrs,0);
   const sp=Math.min(100,Math.round(sh/15*100));
   $('#an-study-vs').textContent=sp+'%';$('#an-study-bar').style.width=sp+'%';
@@ -393,7 +393,8 @@ function renderOverallAnalytics(){
     months6.push(d.toLocaleDateString('en-IN',{month:'short'}));
     const mInc=DB.income.filter(x=>x.date&&x.date.startsWith(pfx)).reduce((a,x)=>a+x.amount,0);
     const mExp=DB.expenses.filter(x=>x.date&&x.date.startsWith(pfx)).reduce((a,x)=>a+x.amount,0);
-    nw6.push(Math.max(0,mInc-mExp+inv));sav6.push(Math.max(0,mInc-mExp));
+    const after=pfx+'-31',move=total(DB.income.filter(x=>x.date>after&&x.type!=='borrowed'))-total(DB.expenses.filter(x=>x.date>after&&x.cat!=='EMI'));
+    nw6.push(Math.round(netWorth()-move));sav6.push(mInc-mExp);
   }
   mkChart('chart-networth-trend','line',{labels:months6,datasets:[
     {label:'Net Worth',data:nw6,borderColor:'#4fd6a0',backgroundColor:'rgba(79,214,160,.1)',fill:true,tension:.4,pointRadius:3},

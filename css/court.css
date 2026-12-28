@@ -300,3 +300,11 @@ body.kb .mm-ask{position:static}
 .ag-r{display:flex;gap:12px;align-items:flex-start;padding:9px 0;margin:0;font-size:16px;line-height:1.4;color:var(--text);border-top:1px solid var(--border)}label.ag-r{cursor:pointer}.ag-r input{width:22px;height:22px;flex-shrink:0;accent-color:var(--amber);margin:0}.ag-r .ico{width:20px;height:20px;flex-shrink:0;color:var(--amber);margin-top:1px}.ag-r span{min-width:0;overflow-wrap:anywhere}.ag-r.not{color:var(--text3)}.ag-r.not .ico{color:var(--text3)}.ag-r.did .ico{color:var(--green)}.ag-r:has(input:not(:checked)) span{color:var(--text3)}
 .ag-f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}.ag p{font-size:14px;color:var(--text2);margin-top:4px}
 .ag-l{border-bottom:1px solid var(--border);padding:12px 0}.ag-l header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}.ag-l p{font-size:15px;line-height:1.45;padding:2px 0}
+
+/* 12-hour time picker */
+.tp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;width:100%}
+.tp select{min-width:0;padding-left:10px;padding-right:22px;background-position:right 8px center}
+.tp button{min-width:50px;min-height:42px;border:1px solid var(--border2,var(--border));border-radius:10px;background:var(--bg3,transparent);color:var(--amber);font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
+.tp button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.tb-form>div:nth-child(-n+2){grid-column:1/-1}
+@media(max-width:768px){.ed .form-row:has(.tp){grid-column:1/-1}}

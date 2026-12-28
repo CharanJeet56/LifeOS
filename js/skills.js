@@ -21,7 +21,7 @@ function logStudy(){
 function renderSkills(){
   const total=DB.skills.reduce((a,s)=>a+s.total,0);const done=DB.skills.reduce((a,s)=>a+s.comp,0);
   const pct=total?Math.round(done/total*100):0;
-  const wa=daysAgo(7);const waStr_=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');const wh=DB.studyLog.filter(s=>s.date&&s.date>=waStr_).reduce((a,s)=>a+s.hrs,0);
+  const wa=daysAgo(6);const waStr_=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');const wh=DB.studyLog.filter(s=>s.date&&s.date>=waStr_).reduce((a,s)=>a+s.hrs,0);
   $('#skill-overall-pct').textContent=pct+'%';$('#skill-overall-bar').style.width=pct+'%';
   $('#skill-hrs-week').textContent=wh.toFixed(1)+'h';$('#skill-done-count').textContent=done;
   $('#skill-remain').textContent=(total-done)+' remaining';
@@ -40,7 +40,7 @@ function renderSkills(){
     const p=s.total?Math.round(s.comp/s.total*100):0;
     const topicLogs=DB.studyLog.filter(l=>l.topic===s.name).map(l=>l.date).sort();
     const recentStudy=topicLogs.length?topicLogs[topicLogs.length-1]:'—';
-    list.innerHTML+=`<div class="goal-item"><div class="flex justify-between items-center"><div class="goal-name" style="font-size:13px">${s.name}</div><div class="flex gap8"><button class="btn btn-outline btn-sm" onclick="updateSkillProgress('${s.id}')">Update</button><button class="del-btn" onclick="delSkill('${s.id}')">✕</button></div></div><div class="flex justify-between text-sm mt8 text-dim"><span>${s.comp}/${s.total} sub-topics</span><span class="text-amber">${p}%</span></div><div class="prog-wrap" style="margin-top:5px"><div class="prog-fill ${p>=80?'green':''}" style="width:${p}%"></div></div><div class="text-xs text-dim mt4">Last studied: ${recentStudy}</div></div>`;
+    list.innerHTML+=`<div class="goal-item"><div class="flex justify-between items-center"><div class="goal-name" style="font-size:13px">${E(s.name)}</div><div class="flex gap8"><button class="btn btn-outline btn-sm" onclick="updateSkillProgress('${s.id}')">Update</button><button class="del-btn" onclick="delSkill('${s.id}')">✕</button></div></div><div class="flex justify-between text-sm mt8 text-dim"><span>${s.comp}/${s.total} sub-topics</span><span class="text-amber">${p}%</span></div><div class="prog-wrap" style="margin-top:5px"><div class="prog-fill ${p>=80?'green':''}" style="width:${p}%"></div></div><div class="text-xs text-dim mt4">Last studied: ${recentStudy}</div></div>`;
     const o=document.createElement('option');o.value=s.name;o.textContent=s.name;sel.appendChild(o);
   });
   // Mastered section
@@ -52,7 +52,7 @@ function renderSkills(){
       masteredSkills.map(s=>{
         const totalHrs=DB.studyLog.filter(l=>l.topic===s.name).reduce((a,l)=>a+l.hrs,0);
         return `<tr>
-          <td style="color:var(--cyan);font-weight:600">${s.name} 🎓</td>
+          <td style="color:var(--cyan);font-weight:600">${E(s.name)} 🎓</td>
           <td class="text-dim">${s.total}</td>
           <td class="text-amber font-mono">${totalHrs.toFixed(1)}h</td>
           <td class="text-dim" style="font-size:11px">${s.masteredDate||'—'}</td>

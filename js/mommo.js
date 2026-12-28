@@ -20,7 +20,7 @@ function saveMommoHistory(h){localStorage.setItem('lifeos_mommo',JSON.stringify(
 function buildMommoContext(){
   const now=new Date();const mPfx=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
   const t=today();
-  const wa=daysAgo(7);const waStr=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
+  const wa=daysAgo(6);const waStr=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
   const wa30=daysAgo(30);const wa30Str=wa30.getFullYear()+'-'+String(wa30.getMonth()+1).padStart(2,'0')+'-'+String(wa30.getDate()).padStart(2,'0');
   const cap=(arr,n)=>Array.isArray(arr)?arr.slice(-n):[];
   const sum=(arr,f)=>arr.reduce((a,x)=>a+(f?f(x):x),0);

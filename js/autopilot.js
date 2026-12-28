@@ -78,7 +78,7 @@ const upRow=u=>`<button class="up-row k-${u.kind}" onclick="navigate('${u.go}')"
 function snapshots(){try{return JSON.parse(localStorage.getItem('lifeos_snaps'))||[];}catch(e){return[];}}
 function snapshotDaily(force){
   const s=snapshots();if(!force&&s[0]&&s[0].d===today())return;
-  const l=[{d:today(),t:Date.now(),data:JSON.stringify(DB)},...s.filter(x=>force||x.d!==today())].slice(0,7);
+  const l=[{d:today(),t:Date.now(),data:JSON.stringify(DB)},...s.filter(x=>force||x.d!==today())].slice(0,4);
   while(l.length){try{localStorage.setItem('lifeos_snaps',JSON.stringify(l));return true;}catch(e){l.pop();}}
   return false;
 }

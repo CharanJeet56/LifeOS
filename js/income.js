@@ -17,7 +17,7 @@ function renderIncome(){
   $('#inc-total').textContent=fmt(total);$('#inc-salary').textContent=fmt(salary);$('#inc-side').textContent=fmt(side);
   $('#inc-goal-val').textContent=fmt(goal)+'/mo';$('#inc-goal-bar').style.width=pct+'%';
   const tb=$('#inc-tbody');tb.innerHTML='';
-  [...DB.income].reverse().slice(0,30).forEach(i=>{tb.innerHTML+=`<tr><td class="text-dim" style="font-size:11px">${i.date}</td><td><span class="badge badge-${i.type==='salary'?'need':'inv'}" style="font-size:9px">${i.type}</span></td><td style="font-size:12px">${i.note||'—'}</td><td class="text-green text-mono">${fmt(i.amount)}</td><td><button class="del-btn" onclick="delIncome('${i.id}')">✕</button></td></tr>`;});
+  [...DB.income].reverse().slice(0,30).forEach(i=>{tb.innerHTML+=`<tr><td class="text-dim" style="font-size:11px">${i.date}</td><td><span class="badge badge-${i.type==='salary'?'need':'inv'}" style="font-size:9px">${E(i.type)}</span></td><td style="font-size:12px">${E(i.note||'—')}</td><td class="text-green text-mono">${fmt(i.amount)}</td><td><button class="del-btn" onclick="delIncome('${i.id}')">✕</button></td></tr>`;});
   renderFinanceSummary();
 }
 function delIncome(id){DB.income=DB.income.filter(i=>i.id!==id);saveDB();renderIncome();}
@@ -33,9 +33,9 @@ function renderSplits(){
   const tot=$('#splits-total');if(tot)tot.textContent=fmt(outstanding);
   [...DB.splits].reverse().forEach(s=>{
     tb.innerHTML+=`<tr style="${s.received?'opacity:.5':''}">
-      <td><strong style="font-size:12px">${s.person}</strong></td>
+      <td><strong style="font-size:12px">${E(s.person)}</strong></td>
       <td class="text-mono ${s.received?'text-green':'text-amber'}">${fmt(s.amount)}</td>
-      <td style="font-size:12px">${s.reason||'—'}</td>
+      <td style="font-size:12px">${E(s.reason||'—')}</td>
       <td class="text-dim" style="font-size:11px">${s.date}</td>
       <td>${s.received?'<span class="badge badge-done" style="font-size:9px">Received</span>':`<button class="btn btn-green btn-xs" onclick="markSplitReceived('${s.id}')">Mark Received</button>`}</td>
       <td><button class="del-btn" onclick="delSplit('${s.id}')">✕</button></td></tr>`;
@@ -57,7 +57,7 @@ function createCourse(){
 }
 function renderCourses(){
   const list=$('#courses-list');list.innerHTML='';
-  DB.courses.forEach(c=>{list.innerHTML+=`<div style="padding:7px;background:var(--bg3);border:1px solid var(--border);margin-bottom:5px"><div class="flex justify-between"><strong style="font-size:12px">${c.name}</strong><button class="del-btn" onclick="delCourse('${c.id}')">✕</button></div><div class="text-dim text-xs">${c.lessons.length} lessons</div></div>`;});
+  DB.courses.forEach(c=>{list.innerHTML+=`<div style="padding:7px;background:var(--bg3);border:1px solid var(--border);margin-bottom:5px"><div class="flex justify-between"><strong style="font-size:12px">${E(c.name)}</strong><button class="del-btn" onclick="delCourse('${c.id}')">✕</button></div><div class="text-dim text-xs">${c.lessons.length} lessons</div></div>`;});
 }
 function delCourse(id){DB.courses=DB.courses.filter(c=>c.id!==id);saveDB();renderCourses();}
 function addStudent(){
@@ -72,7 +72,7 @@ function renderStudents(){
   const tb=$('#students-tbody');if(!tb)return;tb.innerHTML='';
   const unpaid=DB.students.filter(s=>!s.paid);
   const paid=DB.students.filter(s=>s.paid);
-  const rowsOf=(arr)=>arr.map(s=>`<tr style="${s.paid?'opacity:.6':''}"><td>${s.name}</td><td class="text-dim">${s.batch||'—'}</td><td class="text-mono">${fmt(s.fee)}</td><td><div class="habit-check ${s.paid?'done':''}" onclick="toggleStudentPaid('${s.id}')" style="cursor:pointer">${s.paid?'✓':''}</div></td><td><button class="del-btn" onclick="delStudent('${s.id}')">✕</button></td></tr>`).join('');
+  const rowsOf=(arr)=>arr.map(s=>`<tr style="${s.paid?'opacity:.6':''}"><td>${E(s.name)}</td><td class="text-dim">${E(s.batch||'—')}</td><td class="text-mono">${fmt(s.fee)}</td><td><div class="habit-check ${s.paid?'done':''}" onclick="toggleStudentPaid('${s.id}')" style="cursor:pointer">${s.paid?'✓':''}</div></td><td><button class="del-btn" onclick="delStudent('${s.id}')">✕</button></td></tr>`).join('');
   if(!unpaid.length){tb.innerHTML='<tr><td colspan="5" class="text-dim" style="text-align:center;padding:12px;font-size:12px">🎉 Everyone has paid!</td></tr>';}
   else tb.innerHTML=rowsOf(unpaid);
   if(showPaidStudents&&paid.length){
