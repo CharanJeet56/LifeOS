@@ -174,6 +174,9 @@ function mommoBubble(role,text){
   wrap.appendChild(av);wrap.appendChild(b);
   return {wrap,b};
 }
+// How long he will wait for the best model before the quick one answers
+const mommoWait=()=>DB.settings.mommoWait||30;
+function mommoWaitSet(v){DB.settings.mommoWait=+v;saveDB();toast(+v>10?'Mommo waits up to '+v+' seconds for the best model':'Quick answers, about 10 seconds','info');}
 // Which model answered, and how long it took
 const mommoVia=(m,ms)=>m?String(m).replace(/-/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase())+', '+Math.max(1,Math.round(ms/1000))+'s':'';
 function mommoTag(b,via){if(!b||!via)return;const s=document.createElement('small');s.className='mm-via';s.textContent=via;b.after(s);}
@@ -183,7 +186,7 @@ function appendMommo(role,text){
 }
 function renderMommo(){
   const chat=$('#mommo-chat');if(!chat)return;
-  chat.innerHTML='';
+  chat.innerHTML='';$('#mm-wait').value=mommoWait();
   const hist=getMommoHistory();
   if(!hist.length){
     appendMommo('mommo',"Hey, I’m Mommo. I can see your money, study, work, goals and fitness. Ask me anything, like “how am I doing this month?”");
@@ -240,10 +243,11 @@ async function askMommo(){
   const h1=[...prior,{role:'user',text:q}];saveMommoHistory(h1);
   appendMommo('user',q);
   mommoBusy=true;const sb=$('#mommo-send');if(sb){sb.disabled=true;sb.textContent='…';}
-  const typing=appendMommo('mommo','💭 thinking…');
+  const typing=appendMommo('mommo','💭 thinking…'),t0=Date.now();
   const look=JSON.parse(mask(JSON.stringify(buildLookup(q,prior))));
-  const payload={question:mask(q),context:{lookup:look,...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text)}))};
-  let answer='',via='';const t0=Date.now();
+  const payload={question:mask(q),context:{lookup:look,...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text)})),wait:mommoWait()};
+  const tick=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(typing&&/^💭/.test(typing.textContent)&&n>2)typing.textContent='💭 thinking… '+n+'s'+(n>10?', waiting for the best model':'');},1000);
+  let answer='',via='';
   try{
     let attempt=0,lost=0;
     while(true){
@@ -279,7 +283,7 @@ async function askMommo(){
   }catch(e){
     answer='⚠️ Could not reach Mommo. Check your connection and try again.';
   }
-  if(typing){typing.textContent=answer;mommoTag(typing,via);}mommoEnd();
+  clearInterval(tick);if(typing){typing.textContent=answer;mommoTag(typing,via);}mommoEnd();
   // Only save real answers to history (not transient error notices)
   if(answer && !answer.startsWith('😮')&&!answer.startsWith('⚠️')){const h2=[...h1,{role:'mommo',text:answer,...(via?{via}:{})}];saveMommoHistory(h2);}
   mommoBusy=false;const s2=$('#mommo-send');if(s2){s2.disabled=false;s2.textContent='Ask';}

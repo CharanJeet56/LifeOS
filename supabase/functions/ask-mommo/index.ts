@@ -17,16 +17,16 @@ async function signedIn(req: Request): Promise<boolean> {
 }
 
 // Best free model first, with a fast Lite model starting three seconds later as a safety net.
-// A Lite answer is held until the ten second mark in case a better one arrives, so a chat never waits on a busy model.
-// A model that fails or misses the mark rests for ten minutes.
-const MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+// A Lite answer is held until the hold mark (ten seconds, or as long as he chose to wait) in case a better one arrives.
+// A model that fails or misses the mark rests for ten minutes, unless he chose to wait for the best one.
+const MODELS = (Deno.env.get("GEMINI_MODELS") || "gemini-helium,gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
 const KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const resting: Record<string, number> = {};
-async function callModel(model: string, system: string, contents: any[], cfg: Record<string, unknown>, signal: AbortSignal): Promise<string> {
-  for (const think of /^gemini-[34]/.test(model) ? [true, false] : [false]) {
+async function callModel(model: string, system: string, contents: any[], cfg: Record<string, unknown>, signal: AbortSignal, level = "low"): Promise<string> {
+  for (const think of /^gemini-(3|4|helium)/.test(model) ? [true, false] : [false]) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { ...cfg, ...(model.startsWith("gemini-4") ? { maxOutputTokens: 65536 } : {}), ...(think ? { thinkingConfig: { thinkingLevel: "low" } } : {}) } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { ...cfg, ...(/^gemini-(4|helium)/.test(model) ? { maxOutputTokens: 65536 } : {}), ...(think ? { thinkingConfig: { thinkingLevel: level } } : {}) } }),
     });
     const d = await r.json();
     if (r.status === 400 && think) continue;
@@ -38,8 +38,8 @@ async function callModel(model: string, system: string, contents: any[], cfg: Re
   throw new Error("Request refused");
 }
 type Reply = { text: string; model: string; tried: string[] };
-function gemini(system: string, contents: any[], cfg: Record<string, unknown>, hedge = 3000, hold = 10000): Promise<Reply> {
-  const awake = MODELS.filter((m) => !(resting[m] > Date.now())), list = awake.length ? awake : MODELS, ctl = new AbortController(), t0 = Date.now(), tried: string[] = [];
+function gemini(system: string, contents: any[], cfg: Record<string, unknown>, hold = 10000, hedge = 3000): Promise<Reply> {
+  const patient = hold > 10000, awake = MODELS.filter((m) => patient || !(resting[m] > Date.now())), list = awake.length ? awake : MODELS, ctl = new AbortController(), t0 = Date.now(), tried: string[] = [];
   return new Promise((ok, no) => {
     const running = new Set<number>(), used = new Set<number>(), timers: number[] = [];
     let best: { rank: number; text: string } | null = null, done = false, late = false, last = "No model answered";
@@ -47,12 +47,12 @@ function gemini(system: string, contents: any[], cfg: Record<string, unknown>, h
     const rest = (i: number, why: string) => { resting[list[i]] = Date.now() + 6e5; tried.push(`${list[i]} after ${secs()}s: ${why.slice(0, 120)}`); console.warn(tried[tried.length - 1]); };
     const close = () => { done = true; timers.forEach(clearTimeout); ctl.abort(); };
     const give = () => { close(); const model = list[best!.rank]; delete resting[model]; console.log(`${model} answered after ${secs()}s`); ok({ text: best!.text, model, tried }); };
-    const check = () => { if (!done && best && (late || ![...running].some((i) => i < best!.rank))) give(); };
+    const check = () => { if (!done && best && (late || !list[best.rank].includes("lite") || ![...running].some((i) => i < best!.rank))) give(); };
     const next = () => list.findIndex((_, i) => !used.has(i)), lite = () => list.findIndex((m, i) => m.includes("lite") && !used.has(i));
     const start = (i: number) => {
       if (done || i < 0 || used.has(i)) return;
       used.add(i); running.add(i);
-      callModel(list[i], system, contents, cfg, ctl.signal).then((text) => {
+      callModel(list[i], system, contents, cfg, ctl.signal, patient ? "medium" : "low").then((text) => {
         if (done) return;
         running.delete(i); if (!best || i < best.rank) best = { rank: i, text };
         check();
@@ -71,7 +71,7 @@ function gemini(system: string, contents: any[], cfg: Record<string, unknown>, h
       if (best) return check();
       start(next()); timers.push(setTimeout(mark, 4000));
     };
-    timers.push(setTimeout(mark, hold), setTimeout(() => { if (!done) { close(); no(new Error("temporarily unavailable: " + last)); } }, 60000));
+    timers.push(setTimeout(mark, hold), setTimeout(() => { if (!done) { close(); no(new Error("temporarily unavailable: " + last)); } }, hold + 40000));
   });
 }
 
@@ -93,13 +93,25 @@ serve(async (req) => {
   try {
     if (!(await signedIn(req))) return json({ error: "Sign in to use this." }, 401);
     if (!KEY) return json({ error: "GEMINI_API_KEY is not set on the server." }, 500);
-    const { question, context, history } = await req.json();
+    const { question, context, history, wait } = await req.json();
     if (!question) return json({ error: "No question provided." }, 400);
     const contents = (history || []).slice(-12).map((m: any) => ({ role: m.role === "user" ? "user" : "model", parts: [{ text: String(m.text || "") }] }));
     while (contents.length && contents[0].role !== "user") contents.shift();
     contents.push({ role: "user", parts: [{ text: String(question).slice(0, 12000) }] });
-    const { text, model, tried } = await gemini(SYSTEM + "\n\nDATA SNAPSHOT (JSON):\n" + JSON.stringify(context || {}), contents, { temperature: 0.8, maxOutputTokens: 4096 });
-    return json({ answer: text, model, tried });
+    const hold = Math.min(90, Math.max(10, +wait || 10)) * 1000;
+    const run = () => gemini(SYSTEM + "\n\nDATA SNAPSHOT (JSON):\n" + JSON.stringify(context || {}), contents, { temperature: 0.8, maxOutputTokens: 4096 }, hold).then(({ text, model, tried }) => ({ answer: text, model, tried }));
+    if (hold === 10000) return json(await run());
+    // A long wait: send a space every few seconds so the phone keeps the line open. JSON ignores leading spaces.
+    const enc = new TextEncoder();
+    let beat = 0;
+    return new Response(new ReadableStream({
+      start(c) {
+        const send = (t: string) => { try { c.enqueue(enc.encode(t)); } catch { clearInterval(beat); } };
+        send(" "); beat = setInterval(() => send(" "), 5000);
+        run().catch((e) => ({ error: String((e as Error)?.message || e) })).then((o) => { clearInterval(beat); send(JSON.stringify(o)); try { c.close(); } catch { /* he left */ } });
+      },
+      cancel() { clearInterval(beat); },
+    }), { headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
   } catch (e) {
     return json({ error: String((e as Error)?.message || e) }, 500);
   }

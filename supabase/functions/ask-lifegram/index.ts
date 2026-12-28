@@ -19,14 +19,14 @@ async function signedIn(req: Request): Promise<boolean> {
 
 // Newest free model first. If it is slow, the next one joins the race and the first good answer wins.
 // A model that fails or stalls rests for ten minutes.
-const MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+const MODELS = (Deno.env.get("GEMINI_MODELS") || "gemini-helium,gemini-4-hydrogen,gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
 const KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const resting: Record<string, number> = {};
 async function callModel(model: string, system: string, contents: any[], cfg: Record<string, unknown>, signal: AbortSignal): Promise<string> {
-  for (const think of /^gemini-[34]/.test(model) ? [true, false] : [false]) {
+  for (const think of /^gemini-(3|4|helium)/.test(model) ? [true, false] : [false]) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": KEY },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { ...cfg, ...(model.startsWith("gemini-4") ? { maxOutputTokens: 65536 } : {}), ...(think ? { thinkingConfig: { thinkingLevel: "low" } } : {}) } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents, generationConfig: { ...cfg, ...(/^gemini-(4|helium)/.test(model) ? { maxOutputTokens: 65536 } : {}), ...(think ? { thinkingConfig: { thinkingLevel: "low" } } : {}) } }),
     });
     const d = await r.json();
     if (r.status === 400 && think) continue;

@@ -294,3 +294,5 @@ body.kb .mm-ask{position:static}
 #content .ql-hero>div:nth-child(2){grid-template-columns:minmax(0,1fr)}
 .rule-sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-height:190px;overflow-y:auto}.rule-sub>span{width:100%;color:var(--text2);font-size:15px}
 #mommo-chat>div:has(>.mm-via){flex-wrap:wrap}.mm-via{flex:0 0 100%;box-sizing:border-box;font-size:13px;color:var(--text3);padding-left:44px;margin-top:-3px}
+.mm-set{display:flex;align-items:center;gap:10px}.mm-set label{margin:0;font-size:14px;color:var(--text2);white-space:nowrap}.mm-set select{width:auto;min-height:40px;padding-top:6px;padding-bottom:6px}
+@media(max-width:768px){.mm-top{flex-wrap:wrap}.mm-top p{flex:1 1 200px}.mm-set{flex:1 0 100%}.mm-set select{flex:1;min-width:0}}
