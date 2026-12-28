@@ -291,3 +291,4 @@ body.kb .mm-ask{position:static}
   .wr-nav{display:none}.wr-box{width:100%;height:100%;aspect-ratio:auto;border-radius:0}.wr-seg{top:calc(12px + var(--safe-t,0px))}.wr-x{top:calc(24px + var(--safe-t,0px))}.wr-foot{padding-bottom:calc(20px + var(--safe-b,0px))}
 }
 @media(max-height:700px){.wr-big{font-size:56px}.wr-in li{padding:6px 12px}}
+#content .ql-hero>div:nth-child(2){grid-template-columns:minmax(0,1fr)}

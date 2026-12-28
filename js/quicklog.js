@@ -352,7 +352,6 @@ function renderQuickHero(){
     l.textContent=s.safe>=0?'Safe to spend today':'Over today’s limit by';
     v.textContent=fmt(Math.abs(s.safe));
     b.textContent=(s.remain>=0?fmt(Math.round(s.remain))+' left of '+fmt(s.budget):fmt(Math.round(-s.remain))+' over your '+fmt(s.budget)+' budget')+', '+s.left+' day'+(s.left>1?'s':'')+' to go'+(s.bills?'. '+fmt(Math.round(s.bills))+' set aside for bills.':'')+(s.tax?(s.bills?' ':'. ')+fmt(s.tax)+' in the tax purse.':'');
-    h.querySelector('.ql-chips').innerHTML=qlChipsHTML();
     h.querySelector('.sky').innerHTML=skylineHTML(s.budget);
   });
   const g=$('#money-gaps');if(g){g.innerHTML=qlGapsHTML();g.hidden=!g.innerHTML;}
