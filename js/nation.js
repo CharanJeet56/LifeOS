@@ -25,15 +25,18 @@ const RULES={cat:['Category is','category is','category is not'],text:['Descript
 const DAYS7=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 // Taxes made before rules existed only had a scope and a limit
 const lawRules=l=>l.rules||[...(l.on==='waste'?[{f:'tag',v:'Waste'}]:l.on&&l.on!=='any'?[{f:'cat',v:l.on}]:[]),...(l.limit?[{j:'and',f:'over',v:l.limit}]:[])];
+// Every category typed by hand lives under Other. No tags picked means all of them.
+const customCats=()=>{const n={};DB.expenses.forEach(e=>{const c=e.cat||'Other';if((c==='Other'||!QL_CATS.includes(c))&&!isPrivate(c))n[c]=(n[c]||0)+1;});return Object.keys(n).sort((a,b)=>(b==='Other')-(a==='Other')||n[b]-n[a]);};
+const subName=c=>c==='Other'?'No name given':c;
 function ruleHit(r,e){
   const v=String(r.v==null?'':r.v).trim(),wd=()=>new Date(e.date+'T12:00').getDay();let ok=false;
-  if(r.f==='cat')ok=e.cat===v;else if(r.f==='tag')ok=e.tag===v;else if(r.f==='over')ok=e.amount>+v;else if(r.f==='under')ok=e.amount<+v;
+  if(r.f==='cat')ok=v==='Other'?!QL_CATS.includes(e.cat)||e.cat==='Other'?!(r.sub||[]).length||r.sub.includes(e.cat||'Other'):false:e.cat===v;else if(r.f==='tag')ok=e.tag===v;else if(r.f==='over')ok=e.amount>+v;else if(r.f==='under')ok=e.amount<+v;
   else if(r.f==='day')ok=v==='Weekday'?wd()%6!==0:v==='Weekend'?wd()%6===0:DAYS7[wd()]===v;
   else if(r.f==='text'){const d=((e.desc||'')+' '+(e.note||'')).toLowerCase();ok=v.toLowerCase().split(',').map(x=>x.trim()).filter(Boolean).some(x=>d.includes(x));}
   return r.not?!ok:ok;
 }
 function rulesHit(R,e){const sets=[[]];R.forEach((r,i)=>{if(i&&r.j==='or')sets.push([]);sets[sets.length-1].push(r);});return sets.some(g=>g.every(r=>ruleHit(r,e)));}
-const ruleText=r=>RULES[r.f][r.not?2:1]+' '+(r.f==='over'||r.f==='under'?fmt(+r.v||0):r.f==='text'?String(r.v||'').split(',').map(x=>'“'+x.trim()+'”').join(' or '):r.v);
+const ruleText=r=>RULES[r.f][r.not?2:1]+' '+(r.f==='over'||r.f==='under'?fmt(+r.v||0):r.f==='text'?String(r.v||'').split(',').map(x=>'“'+x.trim()+'”').join(' or '):r.f==='cat'&&r.v==='Other'?(r.sub||[]).length?'Other ('+r.sub.map(c=>mask(subName(c))).join(', ')+')':'Other':r.v);
 const rulesText=R=>R.length?R.map((r,i)=>(i?(r.j==='or'?', or ':' and '):'')+ruleText(r)).join(''):'any expense';
 function taxHits(l,e){
   if(e.fund||!(e.amount>0))return false;
@@ -217,12 +220,13 @@ function lgPropose(){
 }
 let taxR=[],taxId='';
 function ruleRow(r,i){
-  const cats=[...new Set([...QL_CATS,...DB.expenses.map(e=>e.cat)])].filter(c=>c&&c!=='EMI'&&!isPrivate(c)).sort(),sel=(k,o,lab)=>`<select aria-label="${lab}" onchange="ruleSet(${i},'${k}',this.value)">${o.map(x=>{const[a,b]=Array.isArray(x)?x:[x,x];return`<option value="${E(a)}"${String(r[k])===String(a)?' selected':''}>${E(b)}</option>`;}).join('')}</select>`;
+  const cats=QL_CATS.filter(c=>c!=='EMI'),subs=r.f==='cat'&&r.v==='Other'?customCats():[],sel=(k,o,lab)=>`<select aria-label="${lab}" onchange="ruleSet(${i},'${k}',this.value)">${o.map(x=>{const[a,b]=Array.isArray(x)?x:[x,x];return`<option value="${E(a)}"${String(r[k])===String(a)?' selected':''}>${E(b)}</option>`;}).join('')}</select>`;
   const val=r.f==='cat'?sel('v',cats,'Category'):r.f==='tag'?sel('v',TAGS,'Tag'):r.f==='day'?sel('v',['Weekday','Weekend',...DAYS7],'Day'):r.f==='text'?`<input aria-label="Words to look for" value="${E(r.v||'')}" placeholder="swiggy, zomato" oninput="ruleSet(${i},'v',this.value,1)"/>`:`<input aria-label="Amount" type="number" inputmode="decimal" value="${E(r.v||'')}" placeholder="500" oninput="ruleSet(${i},'v',this.value,1)"/>`;
-  return`<div class="rule ${i&&r.j==='or'?'or':''}">${i?`<div class="seg rule-j"><button type="button" class="${r.j!=='or'?'on':''}" onclick="ruleSet(${i},'j','and')">AND</button><button type="button" class="${r.j==='or'?'on':''}" onclick="ruleSet(${i},'j','or')">OR</button></div>`:'<span class="rule-j first">Tax it when</span>'}<div class="rule-b"><button type="button" class="ql-chip ${r.not?'on':''}" aria-pressed="${!!r.not}" onclick="ruleSet(${i},'not',${!r.not})">NOT</button>${sel('f',Object.entries(RULES).map(([k,x])=>[k,x[0]]),'Rule')}${val}<button type="button" class="del-btn" data-ed="1" aria-label="Remove this rule" onclick="taxR.splice(${i},1);ruleDraw()">${ico('x')}</button></div></div>`;
+  return`<div class="rule ${i&&r.j==='or'?'or':''}">${i?`<div class="seg rule-j"><button type="button" class="${r.j!=='or'?'on':''}" onclick="ruleSet(${i},'j','and')">AND</button><button type="button" class="${r.j==='or'?'on':''}" onclick="ruleSet(${i},'j','or')">OR</button></div>`:'<span class="rule-j first">Tax it when</span>'}<div class="rule-b"><button type="button" class="ql-chip ${r.not?'on':''}" aria-pressed="${!!r.not}" onclick="ruleSet(${i},'not',${!r.not})">NOT</button>${sel('f',Object.entries(RULES).map(([k,x])=>[k,x[0]]),'Rule')}${val}<button type="button" class="del-btn" data-ed="1" aria-label="Remove this rule" onclick="taxR.splice(${i},1);ruleDraw()">${ico('x')}</button></div>${subs.length?`<div class="rule-sub"><span>Which ones?</span><button type="button" class="ql-chip ${(r.sub||[]).length?'':'on'}" aria-pressed="${!(r.sub||[]).length}" onclick="ruleSub(${i},-1)">All of Other</button>${subs.map((c,n)=>`<button type="button" class="ql-chip ${(r.sub||[]).includes(c)?'on':''}" aria-pressed="${(r.sub||[]).includes(c)}" onclick="ruleSub(${i},${n})">${E(subName(c))}</button>`).join('')}</div>`:''}</div>`;
 }
 const RULE_DEF={cat:'Food',tag:'Waste',day:'Weekend',text:'',over:500,under:100};
-function ruleSet(i,k,v,quiet){const r=taxR[i];r[k]=v;if(k==='f')r.v=RULE_DEF[v];if(quiet)taxTry();else ruleDraw();}
+function ruleSet(i,k,v,quiet){const r=taxR[i];r[k]=v;if(k==='f')r.v=RULE_DEF[v];if(k!=='not'&&k!=='j')delete r.sub;if(quiet)taxTry();else ruleDraw();}
+function ruleSub(i,n){const r=taxR[i],c=customCats()[n],top=($('#tax-rules').querySelectorAll('.rule-sub')[0]||{}).scrollTop;r.sub=n<0?[]:(r.sub||[]).includes(c)?r.sub.filter(x=>x!==c):[...(r.sub||[]),c];ruleDraw();const e=$('#tax-rules .rule-sub');if(e&&top)e.scrollTop=top;}
 function ruleAdd(j,not){taxR.push({j,not,f:taxR.some(r=>r.f==='cat')?'text':'cat',v:taxR.some(r=>r.f==='cat')?'':'Food'});ruleDraw();}
 function ruleDraw(){const el=$('#tax-rules');if(!el)return;el.innerHTML=(taxR.map(ruleRow).join('')||'<p class="text-dim">No rules, so every expense is taxed.</p>')+`<div class="flex gap8 flex-wrap mt8"><button type="button" class="btn btn-outline btn-sm" onclick="ruleAdd('and')">+ AND</button><button type="button" class="btn btn-outline btn-sm" onclick="ruleAdd('or')">+ OR</button><button type="button" class="btn btn-outline btn-sm" onclick="ruleAdd('and',true)">+ AND NOT</button></div>`;taxTry();}
 const ruleBad=R=>R.find(r=>!String(r.v==null?'':r.v).trim());
@@ -234,13 +238,13 @@ function taxTry(){
   el.innerHTML=`<p class="try-s">${rate}% when ${E(rulesText(taxR)).replace(/^any expense$/,'you spend on anything')}.</p><b class="money">${fmt(total(L,x=>x.pays))}</b><span>from ${n} expense${n===1?'':'s'} in the last 30 days</span>${both?`<p>${both} of them also match${both===1?'es':''} another tax. ${oneTax()?'Only the higher tax is taken.':'Both taxes are taken.'}</p>`:''}${L.sort((x,y)=>y.mine-x.mine).slice(0,4).map(x=>`<div class="try-r"><span>${E(mask(x.e.desc||x.e.cat))}, ${fmt(x.e.amount)}</span><em class="money">${x.pays?fmt(x.pays):'other tax'}</em></div>`).join('')}`;
 }
 function lawTax(id){
-  const w=lgWorld(),l=w.laws.find(x=>x.id===id);taxId=id||'';taxR=l?JSON.parse(JSON.stringify(lawRules(l))):[{f:'over',v:500}];
+  const w=lgWorld(),l=w.laws.find(x=>x.id===id);taxId=id||'';taxR=(l?JSON.parse(JSON.stringify(lawRules(l))):[{f:'over',v:500}]).map(r=>r.f==='cat'&&!QL_CATS.includes(r.v)?{...r,v:'Other',sub:[r.v]}:r);
   openEditor({title:id?'Edit tax':'New tax',ok:id?'Save':'Sign it',value:l||{rate:10,skip:true},fields:[{k:'text',label:'Name of the tax',req:1,ph:'Food Delivery Tax'},{k:'rate',label:'Tax (%)',type:'number',req:1},{type:'html',html:'<div id="tax-rules"></div>'},{k:'skip',label:'Skip EMIs and automatic bills',type:'check',hint:'You cannot avoid those, so taxing them only hurts'},{type:'html',html:'<div class="tax-try" id="tax-try" aria-live="polite"></div>'}],
     del:id?()=>{w.laws=w.laws.filter(x=>x.id!==id);saveDB();renderLifeGram();toast('Tax ended. Money already in the purse stays.','info');}:null,
     onSave:o=>{
       if(!(o.rate>0&&o.rate<=100)){toast('Tax must be between 1 and 100%','bad');return false;}
       if(ruleBad(taxR)){toast('One rule is empty. Fill it in or remove it.','bad');return false;}
-      o.rules=taxR.map((r,i)=>({j:i&&r.j==='or'?'or':'and',not:!!r.not,f:r.f,v:r.f==='over'||r.f==='under'?+r.v||0:qlClean(r.v)}));
+      o.rules=taxR.map((r,i)=>({j:i&&r.j==='or'?'or':'and',not:!!r.not,f:r.f,v:r.f==='over'||r.f==='under'?+r.v||0:qlClean(r.v),...(r.f==='cat'&&r.v==='Other'&&(r.sub||[]).length?{sub:r.sub}:{})}));
       if(l){Object.assign(l,o);delete l.on;delete l.limit;}
       else{const n={id:uid(),kind:'tax',by:'user',status:'passed',at:today(),from:today(),until:FOREVER,...o};w.laws.unshift(n);lgAdd([lgSay('user','law','I signed a new tax. '+lawText(n)+'. It lasts forever.',{open:1,comments:[lgComment({author:lgFrom('defends'),text:'Discipline era. Respect.'}),lgComment({author:lgFrom('criticises'),text:'Good. Now let us see what the purse is used for.'})].filter(Boolean)})]);}
       saveDB();lgSetTab('laws');const n=taxNote();if(n)toast('Saved'+n,'good');
