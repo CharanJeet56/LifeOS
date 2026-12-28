@@ -54,8 +54,22 @@ function gemini(system: string, contents: any[], cfg: Record<string, unknown>, p
   });
 }
 
+// Only the scheduled jobs (they send a secret key) and the signed-in owner may ask for a report
+async function allowed(req: Request): Promise<boolean> {
+  const url = Deno.env.get("SUPABASE_URL")!, cron = req.headers.get("x-cron-key");
+  if (cron) {
+    const { data } = await createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("check_cron_key", { k: cron });
+    return data === true;
+  }
+  const auth = req.headers.get("authorization");
+  if (!auth) return false;
+  const { data } = await createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } }).from("lifeos_data").select("id").eq("id", "main");
+  return !!data?.length;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!await allowed(req)) return json({ error: "Please sign in first" }, 401);
   try {
     const { type } = await req.json() as { type?: string };
     if (!type || !["daily", "weekly", "monthly", "test"].includes(type)) throw new Error("Unknown report type");

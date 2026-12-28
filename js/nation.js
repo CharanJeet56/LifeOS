@@ -53,6 +53,7 @@ function taxSync(){
   P.in=P.in.filter(x=>{
     if(x.fine)return true;                     // court fines have no expense behind them
     const e=byId.get(x.exp);
+    if(had.has(x.law+':'+x.exp))return false;  // two devices taxed the same expense
     if(!e)return x.d<old;                      // an old expense was tidied away, the tax was still paid
     const sig=taxSig(e);
     if(x.sig==null){if(!(e.amount>(x.limit||0)))return false;x.sig=sig;}

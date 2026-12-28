@@ -186,12 +186,7 @@ async function changeAccountPassword(ev){
   }catch(e){say(/fetch|network/i.test(e.message)?'No connection. Try again.':e.message);}
   btn.disabled=false;btn.textContent='Change password';
 }
-async function hasUnsent(){
-  try{
-    const{data,error}=await supa.from('lifeos_data').select('updated_at').eq('id','main').single();
-    return !!error||parseInt(localStorage.getItem(KEY+'_ts')||'0')>new Date(data.updated_at).getTime();
-  }catch(e){return true;}
-}
+const hasUnsent=async()=>!localStorage.getItem(BASE_AT)||isDirty();
 async function ensureSignedIn(){
   if(await authToken()){localStorage.setItem('lifeos_signed','1');return;}
   // Offline with an expired token: the saved sign-in is still there, so open the local copy

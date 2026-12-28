@@ -77,48 +77,128 @@ function setSyncStatus(s){
   const m={idle:['#a391b8','Cloud'],syncing:['#e9c46a','Syncing…'],synced:['#4fd6a0','Synced'],error:['#ff7d8c','Sync failed'],offline:['#cdbfda','Offline']};
   const[c,t]=m[s]||m.idle;dot.style.background=c;lbl.textContent=t;
 }
-function saveDB(){
-  try{if(typeof taxSync==='function')taxSync();}catch(e){console.warn('Tax:',e.message);}
-  localStorage.setItem(KEY,JSON.stringify(DB));localStorage.setItem(KEY+'_ts',Date.now().toString());
-  clearTimeout(syncTimeout);setSyncStatus('syncing');syncTimeout=setTimeout(()=>{syncTimeout=null;pushToDB();},800);
-}
+// ── Sync ───────────────────────────────────────────────────────
+// Every device remembers the last copy it shared with the cloud (the base). If another device saved in between,
+// the two copies are merged entry by entry, so an open laptop can never wipe out what the phone just logged.
+const BASE='lifeos_base',BASE_AT='lifeos_base_at';
 // 'lifeos_fresh' marks a device that has not seen the cloud copy yet. Until it has, it may only read.
 const FRESH='lifeos_fresh';
-async function pushToDB(){
+const putLocal=(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){console.warn('Storage full:',k);return false;}};
+function saveLocal(){const s=JSON.stringify(DB);if(!putLocal(KEY,s)){localStorage.removeItem(BASE);putLocal(KEY,s);}return s;}
+function setBase(json,at){localStorage.setItem(BASE_AT,at);if(!putLocal(BASE,json))localStorage.removeItem(BASE);}
+const isDirty=()=>localStorage.getItem(BASE)!==JSON.stringify(DB);
+function saveDB(){
+  try{if(typeof taxSync==='function')taxSync();}catch(e){console.warn('Tax:',e.message);}
+  saveLocal();localStorage.setItem(KEY+'_ts',Date.now().toString());
+  clearTimeout(syncTimeout);setSyncStatus('syncing');syncTimeout=setTimeout(()=>{syncTimeout=null;pushToDB();},800);
+}
+const isMap=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const canon=x=>Array.isArray(x)?'['+x.map(canon).join()+']':isMap(x)?'{'+Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join()+'}':JSON.stringify(x===undefined?null:x);
+const mergeId=x=>isMap(x)&&x.id!=null?'#'+x.id:canon(x);
+// b: the last shared copy, m: mine, t: theirs. Only real changes count, and an edit beats a delete.
+function merge3(b,m,t,path=''){
+  if(m===undefined&&t===undefined)return undefined;
+  const cm=canon(m),ct=canon(t);if(cm===ct)return m;const cb=canon(b);if(cm===cb)return t;if(ct===cb)return m;
+  if(m===undefined)return t;if(t===undefined)return m;
+  if(Array.isArray(m)&&Array.isArray(t)){
+    const B=new Map((Array.isArray(b)?b:[]).map(x=>[mergeId(x),x])),M=new Map(m.map(x=>[mergeId(x),x])),T=new Map(t.map(x=>[mergeId(x),x]));
+    if(M.size!==m.length||T.size!==t.length)return m;                                   // twins inside a list cannot be told apart
+    const out=[];
+    m.forEach(x=>{const k=mergeId(x);if(T.has(k))out.push(merge3(B.get(k),x,T.get(k),path+'[]'));else if(!B.has(k)||canon(B.get(k))!==canon(x))out.push(x);});
+    const at=new Map(out.map((x,i)=>[mergeId(x),i]));let prev=null;const add=[];
+    t.forEach(x=>{const k=mergeId(x);if(!M.has(k)&&(!B.has(k)||canon(B.get(k))!==canon(x)))add.push([prev,x]);else if(M.has(k)||!B.has(k))prev=k;});
+    add.reverse().forEach(([p,x])=>out.splice(p!=null&&at.has(p)?at.get(p)+1:0,0,x));   // keep their order: new expenses at the end, new posts on top
+    return out;
+  }
+  if(isMap(m)&&isMap(t)){const o={},B=isMap(b)?b:{};[...new Set([...Object.keys(m),...Object.keys(t)])].forEach(k=>{const v=merge3(B[k],m[k],t[k],path+'.'+k);if(v!==undefined)o[k]=v;});return o;}
+  // Running totals: both changes count
+  if(typeof m==='number'&&typeof t==='number'&&typeof b==='number'&&/\.(balance|saved|paid)$/.test(path))return Math.round((m+t-b)*100)/100;
+  return m;
+}
+// Puts a new copy into the live objects, so an open form keeps pointing at the right entry
+function graft(o,n){
+  if(isMap(o)&&isMap(n)){Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});Object.keys(n).forEach(k=>{o[k]=graft(o[k],n[k]);});return o;}
+  if(Array.isArray(o)&&Array.isArray(n)){const old=new Map(o.filter(x=>isMap(x)&&x.id!=null).map(x=>[x.id,x])),l=n.map(x=>isMap(x)&&x.id!=null&&old.has(x.id)?graft(old.get(x.id),x):x);o.length=0;for(const x of l)o.push(x);return o;}
+  return n;
+}
+async function cloudGet(){
+  const{data,error}=await supa.from('lifeos_data').select('data,updated_at').eq('id','main').single();
+  if(error&&error.code!=='PGRST116')throw error;
+  return data&&data.data&&Object.keys(data.data).length?data:null;
+}
+// Takes the cloud copy in. Anything on this device that has not been sent yet is merged on top.
+function takeCloud(r,keepMine){
+  let b=null;if(keepMine)try{b=JSON.parse(localStorage.getItem(BASE));}catch(e){}
+  const theirs=r.data,mine=keepMine?merge3(b||undefined,JSON.parse(JSON.stringify(DB)),theirs):theirs;   // no base left: keep everything from both
+  const live=DB;initDB(graft(live,mine));
+  setBase(JSON.stringify(theirs),r.updated_at);const s=saveLocal();
+  if(!keepMine){setBase(s,r.updated_at);localStorage.setItem(KEY+'_ts',new Date(r.updated_at).getTime());}
+}
+let pushing=null,pushAgain=false;
+function pushToDB(){
+  if(pushing){pushAgain=true;return pushing;}
+  pushing=doPush().finally(()=>{pushing=null;if(pushAgain){pushAgain=false;pushToDB();}});return pushing;
+}
+async function doPush(){
   if(localStorage.getItem(FRESH)){setSyncStatus('offline');return;}
   if(!supa||!await authToken()){setSyncStatus('offline');return;}
-  try{const{error}=await supa.from('lifeos_data').upsert({id:'main',data:DB,updated_at:new Date().toISOString()});if(error)throw error;setSyncStatus('synced');setTimeout(()=>setSyncStatus('idle'),2500);}
-  catch(e){console.warn('Sync fail:',e.message);setSyncStatus('error');setTimeout(()=>setSyncStatus('offline'),3000);}
+  try{
+    let merged=false;
+    for(let i=0;i<5;i++){
+      const sent=JSON.stringify(DB),base=localStorage.getItem(BASE_AT);
+      if(base&&localStorage.getItem(BASE)===sent)break;                                 // nothing new to send
+      const row={data:JSON.parse(sent),updated_at:new Date().toISOString()};let at=null;
+      if(base){const{data,error}=await supa.from('lifeos_data').update(row).eq('id','main').eq('updated_at',base).select('updated_at');if(error)throw error;at=data&&data[0]&&data[0].updated_at;}
+      if(at){setBase(sent,at);break;}
+      const r=await cloudGet();
+      if(!r){const{error}=await supa.from('lifeos_data').upsert({id:'main',...row});if(error)throw error;const c=await cloudGet();if(c)setBase(sent,c.updated_at);break;}
+      if(!base)setBase(JSON.stringify(r.data),r.updated_at);else{takeCloud(r,true);merged=true;}
+    }
+    setSyncStatus('synced');setTimeout(()=>setSyncStatus('idle'),2500);if(merged)afterSync();
+  }catch(e){console.warn('Sync fail:',e.message);setSyncStatus('error');setTimeout(()=>setSyncStatus('offline'),3000);}
 }
 async function loadDB(){
   if(!localStorage.getItem(KEY))localStorage.setItem(FRESH,'1');
-  try{const s=JSON.parse(localStorage.getItem(KEY));if(s)initDB(s);else initDB({});}catch(e){initDB({});}
+  if(!booted){try{const s=JSON.parse(localStorage.getItem(KEY));initDB(s||{});}catch(e){initDB({});}}
   if(!supa||!await authToken()){setSyncStatus('offline');return;}
   setSyncStatus('syncing');
   try{
-    const{data,error}=await supa.from('lifeos_data').select('data,updated_at').eq('id','main').single();
-    if(error&&error.code!=='PGRST116')throw error;
-    if(data&&data.data&&Object.keys(data.data).length>0){
-      const cu=new Date(data.updated_at).getTime();const lu=parseInt(localStorage.getItem(KEY+'_ts')||'0');
-      if(cu>=lu||localStorage.getItem(FRESH)){initDB(data.data);localStorage.removeItem(FRESH);localStorage.setItem(KEY,JSON.stringify(DB));localStorage.setItem(KEY+'_ts',cu);}
-      else await pushToDB(); // this device has newer entries that never reached the cloud
-    }else{localStorage.removeItem(FRESH);await pushToDB();}
+    const r=await cloudGet(),base=localStorage.getItem(BASE_AT);
+    if(!r){localStorage.removeItem(FRESH);await pushToDB();}
+    else if(localStorage.getItem(FRESH)){localStorage.removeItem(FRESH);takeCloud(r,false);}
+    else if(!base||!localStorage.getItem(BASE)){                                        // first run with this kind of sync: the newer copy wins, as before
+      const mine=parseInt(localStorage.getItem(KEY+'_ts')||'0')>new Date(r.updated_at).getTime();
+      if(mine){setBase(JSON.stringify(r.data),r.updated_at);await pushToDB();}else takeCloud(r,false);
+    }
+    else if(r.updated_at===base){if(isDirty())await pushToDB();}
+    else if(isDirty()){takeCloud(r,true);await pushToDB();}
+    else takeCloud(r,false);
     cloudLoaded=true;setSyncStatus('synced');setTimeout(()=>setSyncStatus('idle'),2500);
   }catch(e){console.warn('Load fail:',e.message);setSyncStatus('offline');}
 }
 
-// Coming back to an open tab: fetch what other devices saved, so an old copy never overwrites it.
-// Leaving: send anything still waiting.
+// Coming back to an open tab: fetch what other devices saved. Leaving: send anything still waiting.
 let hiddenAt=0;
 let booted=false; // true after sign-in and first load
+const midTyping=()=>/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')||!!document.querySelector('#modal-overlay.open,#ql-overlay.open,#wr.open');
+function afterSync(){
+  if(!booted||midTyping()||(typeof mommoBusy!=='undefined'&&mommoBusy))return;
+  const p=document.querySelector('.page.active'),c=$('#content'),y=c.scrollTop;if(!p)return;
+  if(p.id==='page-mommo'){renderDashboard();return;}
+  navigate(p.id.replace('page-',''));c.scrollTop=y;
+}
 document.addEventListener('visibilitychange',async()=>{
   if(document.hidden){hiddenAt=Date.now();if(syncTimeout){clearTimeout(syncTimeout);syncTimeout=null;pushToDB();}return;}
   if(!booted||!hiddenAt||Date.now()-hiddenAt<20000||syncTimeout)return;
-  await loadDB();
-  runAutopilot();
-  const p=document.querySelector('.page.active');if(p)navigate(p.id.replace('page-',''));
-  renderDashboard();
+  const was=localStorage.getItem(BASE_AT),day=today();await loadDB();runAutopilot();
+  if(was!==localStorage.getItem(BASE_AT)||ymdLocal(new Date(hiddenAt))!==day)afterSync();
 });
+addEventListener('online',()=>{if(booted)loadDB().then(afterSync);});
+// A page left open all day looks once a minute whether another device saved something
+setInterval(async()=>{
+  if(!booted||!cloudLoaded||document.hidden||syncTimeout||pushing||!supa)return;
+  try{const{data}=await supa.from('lifeos_data').select('updated_at').eq('id','main').single();if(data&&data.updated_at!==localStorage.getItem(BASE_AT)){await loadDB();afterSync();}}catch(e){}
+},60000);
 
 // ═══════════════════════════════════════════════════════════════
 // UTILS
