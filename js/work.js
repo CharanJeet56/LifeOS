@@ -76,9 +76,9 @@ function renderRoutine(){
   const mon=new Date(wkDate+'T12:00').getDay()===1;
   el.innerHTML=(mon?'<p class="note">It’s Monday, so validation covers the last three days.</p>':'')+(l.length?l.map(r=>{const v=d.v[r.id],ok=routineDone(r,v);
     return`<div class="rt-row ${ok?'ok':''}"><div><b>${E(r.name)}</b>${r.tip?`<small>${E(r.tip)}</small>`:''}</div>${r.kind==='check'?`<button class="habit-check ${v?'done':''}" aria-label="${E(r.name)}" aria-pressed="${!!v}" onclick="wkSet('${r.id}',${v?0:1})">${v?ico('check'):''}</button>`:`<div class="step"><button aria-label="Less" onclick="wkStep('${r.id}',-1)">−</button><input type="number" inputmode="numeric" aria-label="${E(r.name)}" value="${+v||0}" onchange="wkSet('${r.id}',Math.max(0,+this.value||0))"/><button aria-label="More" onclick="wkStep('${r.id}',1)">+</button></div>`}</div>`;}).join(''):'<p class="text-dim">Nothing planned for this day. Edit the routine to add weekend work.</p>');
-  $('#wk-block').value=d.block||'';
+  $('#wk-did').value=d.did||'';
 }
-function wkBlock(v){workDay(wkDate).block=v.trim();saveDB();}
+function wkDid(v){workDay(wkDate).did=v.trim();saveDB();writeUpdate(updRange);}
 function editRoutine(){
   const l=workCfg().routine;
   openModal('Edit your routine',l.map((r,i)=>`<div class="bill-row"><div style="flex:1"><b>${E(r.name)}</b><div class="text-dim text-sm">${r.kind==='check'?'Tick off':'Count'+(r.target?', aim for '+r.target:'')}</div></div><button class="btn btn-outline btn-xs" ${i?'':'disabled'} aria-label="Move up" onclick="routineUp(${i})">↑</button><button class="btn btn-outline btn-xs" onclick="editRoutineItem('${r.id}')">Edit</button></div>`).join('')+`<button class="btn btn-amber mt16" onclick="editRoutineItem()">Add an item</button>`);
@@ -95,6 +95,7 @@ let updRange='day';
 function updateText(range=updRange){
   const end=wkDate||today(),n=range==='day'?1:range==='week'?7:30,from=dayAt(end,-(n-1)),w=workCfg(),days=Array.from({length:n},(_,i)=>dayAt(from,i)),o=[];
   o.push(range==='day'?'Update for '+new Date(end+'T12:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'}):(range==='week'?'Weekly':'Monthly')+' summary, '+qlDay(from)+' to '+qlDay(end),'');
+  const did=days.filter(d=>w.days[d]&&w.days[d].did);if(did.length)o.push(...did.map(d=>(range==='day'?'':qlDay(d)+': ')+w.days[d].did),'');
   w.routine.forEach(r=>{
     const vals=days.map(d=>w.days[d]&&w.days[d].v[r.id]).filter(v=>v);if(!vals.length)return;
     o.push('• '+r.name+': '+(r.kind==='check'?(range==='day'?'done':vals.length+' day'+(vals.length>1?'s':'')):total(vals,x=>x)));

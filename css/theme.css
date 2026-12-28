@@ -295,7 +295,6 @@ input:focus,select:focus,textarea:focus,.lock-input:focus{border-color:var(--amb
 .lf-tag-btn,.lf-filter-tag,.lf-post-tag{border-radius:99px;padding:5px 12px}
 .lf-search{border-radius:10px;border-color:transparent;min-height:42px}
 .lf-streak-num{font-size:52px;font-weight:750;letter-spacing:-.03em}
-.pomo-mode-btn{border-color:transparent;border-radius:10px}
 .timer-big,[id*="pomo-display"],[id*="timer-display"]{font-weight:700;letter-spacing:-.03em;text-shadow:none!important}
 .form-row{margin-bottom:12px}
 .cal-day.empty{background:transparent}

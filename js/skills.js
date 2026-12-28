@@ -15,7 +15,7 @@ function getDefaultQuestions(name){
 function logStudy(){
   const hrs=parseFloat($('#study-hrs').value);const topic=$('#study-topic').value;
   if(!hrs||hrs<=0){toast('Enter valid hours','bad');return;}
-  DB.studyLog.push({id:uid(),date:today(),hrs,topic});saveDB();updateScreenEarned();
+  DB.studyLog.push({id:uid(),date:today(),hrs,topic});saveDB();
   toast('Logged: '+hrs+'h on '+topic,'good');renderDashboard();
 }
 function renderSkills(){

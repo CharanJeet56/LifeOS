@@ -129,14 +129,6 @@ function buildMommoContext(){
     supplements:(gym.supps||[]).map(s=>s.name),
   };
 
-  // ── ANTI-DISTRACTION / FOCUS ───────────────────────────────
-  const fp=DB.focusProfile||{};
-  const focus={
-    level:fp.level||1,totalXP:fp.totalXP||0,streak:fp.streak||0,
-    wastedThisWeekHrs:Math.round(sum((DB.wastedLog||[]).filter(w=>w.date&&w.date>=waStr),w=>w.hrs)*10)/10,
-    blockedApps:(DB.blockedApps||[]).map(a=>a.name),
-  };
-
   // ── LIFEFEED (recent journal) ──────────────────────────────
   const lifefeed={
     totalPosts:(DB.posts||[]).length,
@@ -164,7 +156,6 @@ function buildMommoContext(){
     teaching,
     goals,
     fitness,
-    focus,
     lifefeed,
     planner:plans,
   };

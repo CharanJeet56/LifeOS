@@ -15,7 +15,7 @@ const DESKS={
   save:['Savings',()=>{const i=total(inYm(DB.income,ymNow())),o=total(monthOf(()=>true)),d=Math.round(i-o);return[d>=0?fmt(d)+' saved this month':fmt(-d)+' more spent than earned this month',d>=0,'See analytics',"navigate('analytics')"];}],
   bills:['Bills ahead',()=>{const s=safeToSpend();return[s.bills?fmt(Math.round(s.bills))+' of bills still to come this month':'No bills left this month',s.remain>=0,'Open autopilot',"navigate('autopilot')"];}],
   purse:['Tax purse',()=>{const l=purseLeft(),i=idleInfo();return[l>0?fmt(l)+' in the purse':'The purse is empty',!i||i.days<14,'Open the purse',"closeModal();lgSetTab('gov')"];}],
-  study:['Study hours',()=>{const h=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);return[h.toFixed(1)+' of 15 hours in the last 7 days',h>=10,'Start focus',"navigate('distraction')"];}],
+  study:['Study hours',()=>{const h=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);return[h.toFixed(1)+' of 15 hours in the last 7 days',h>=10,'Log study',"navigate('skills')"];}],
   skills:['Skills',()=>{const d=total(DB.skills,s=>s.comp),t=total(DB.skills,s=>s.total);return[t?d+' of '+t+' skill steps done':'No skill added yet',t>0&&d/t>=.5,'Open skills',"navigate('skills')"];}],
   late:['Late tasks',()=>{const n=DB.tasks.filter(x=>!x.done&&x.due&&x.due<today()).length;return[n?n+' task'+(n>1?'s are':' is')+' late':'Nothing is late',!n,'Open tasks',"navigate('tasks')"];}],
   due:['Today’s plan',()=>{const n=DB.tasks.filter(x=>!x.done&&x.due===today()).length,o=DB.tasks.filter(x=>!x.done).length;return[n?n+' task'+(n>1?'s':'')+' due today':o?'Nothing due today, '+o+' still open':'The list is empty',n<=4,'Plan the day',"navigate('tasks')"];}],
@@ -25,7 +25,7 @@ const DESKS={
   score:['Life score',()=>{const s=computeHealthScore().score;return[s+' out of 100',s>=60,'See dashboard',"navigate('dashboard')"];}],
   streak:['Streak',()=>{const s=royalStats().streak||0;return[s+' day'+(s===1?'':'s')+' in a row',s>=3,'See dashboard',"navigate('dashboard')"];}],
   goals:['Goals',()=>{const g=DB.goals.filter(x=>x.saved<x.target).sort((a,b)=>b.saved/b.target-a.saved/a.target)[0];return g?[Math.round(g.saved/g.target*100)+'% of '+mask(g.name||'your goal'),g.saved>0,'Open goals',"navigate('goals')"]:['No goal running',false,'Add a goal',"navigate('goals')"];}],
-  laws:['Laws',()=>{const w=lgWorld(),n=openCases().length;return[n?n+' open court case'+(n>1?'s':''):w.laws.filter(l=>l.status==='passed'&&l.until>=today()).length+' laws in force, no open case',!n,n?'Go to court':'Open laws',`closeModal();lgSetTab('${n?'court':'laws'}')`];}],
+  laws:['Laws',()=>{const w=lgWorld(),n=openCases().length;return[n?n+' open court case'+(n>1?'s':''):w.laws.filter(l=>lawLive(l)).length+' laws in force, no open case',!n,n?'Go to court':'Open laws',`closeModal();lgSetTab('${n?'court':'laws'}')`];}],
   diary:['Journal',()=>{const d=DB.posts.map(p=>p.date).sort().pop(),n=d?daysBetween(d,today()):null;return[n==null?'Nothing written yet':n?'Last written '+n+' day'+(n>1?'s':'')+' ago':'Written today',n!=null&&n<=3,'Write now',"navigate('lifefeed')"];}]
 };
 function deskOf(m){const d=DESKS[m.desk];if(!d)return null;try{const r=d[1]();return{name:d[0],text:r[0],ok:!!r[1],b:r[2],go:r[3]};}catch(e){return null;}}

@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 function init(){
   renderDashboard();renderTimeBlocks();renderHabits();
-  updateCibilDisplay();updateScreenEarned();
+  updateCibilDisplay();
   // Restore balance input
   if($('#balance-input'))$('#balance-input').value=DB.settings.balance||'';
   // Restore auto-reset selects

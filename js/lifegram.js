@@ -44,18 +44,18 @@ function lgDetectEvents(){
   DB.tasks.filter(x=>x.done&&x.doneDate>=dayAt(t,-1)&&x.priority==='high').forEach(x=>add('task:'+x.id,'Finished a top priority task: '+x.title,'milestone','good'));
   Object.entries(DB.corpAttendance).filter(([d])=>d>=dayAt(t,-3)).forEach(([d,v])=>{const m=attMins(v);if(m>=600)add('long:'+d,'Worked '+hm(m)+' on '+qlDay(d).toLowerCase(),'gossip','neutral');});
   DB.posts.filter(p=>p.date>=ymdLocal(daysAgo(7))&&!p.private&&!p.archived).slice(0,5).forEach(p=>add('lf:'+p.id,'Wrote in his journal: '+(p.text||'').slice(0,100),p.tag==='loss'?'controversial':'gossip',p.tag==='loss'?'bad':'good'));
-  lgWorld().laws.filter(l=>l.status==='passed'&&l.until<t&&!l.judged).forEach(l=>add('law:'+l.id,'The law "'+l.text+'" has ended and needs a verdict','controversial','neutral'));
+  lgWorld().laws.filter(l=>lawOver(l)&&!l.judged).forEach(l=>add('law:'+l.id,'The law "'+l.text+'" has ended and needs a verdict','controversial','neutral'));
   nationEvents(add);
   const R={controversial:0,milestone:1,gossip:2};return o.sort((a,b)=>R[a.type]-R[b.type]);
 }
 function lgIsoWeek(d){const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));x.setUTCDate(x.getUTCDate()+4-(x.getUTCDay()||7));return x.getUTCFullYear()+'-W'+Math.ceil((((x-Date.UTC(x.getUTCFullYear(),0,1))/864e5)+1)/7);}
-const lgMonday=()=>dayAt(today(),-((new Date().getDay()+6)%7));
+const lgMonday=()=>dayAt(today(),-((new Date(today()+'T12:00').getDay()+6)%7));
 const lgHasNewEvents=()=>lgDetectEvents().length>0;
 
 // ── Talking to the server ──────────────────────────────────────
 async function lgCall(p){
   const w=lgWorld(),pm=lgPM();
-  const body={...p,world:{name:w.name,heat:w.heat,topics:w.topics,leader:pm?pm.name+' of '+lgParty(pm.party).name:'none',laws:w.laws.filter(l=>l.status==='passed'&&l.until>=today()&&!l.off).map(lawText).slice(0,8),nation:nationBrief(),parties:w.parties.map(x=>({id:x.id,name:x.name,motto:x.motto,stance:x.stance,popularity:w.pop[x.id]}))},roster:lgActive().map(m=>({id:m.id,name:m.name,party:m.party,role:m.role,persona:m.persona,wants:m.wants,saysOften:m.quote,rival:(relOf(m).rival||{}).name,desk:(d=>d?d.name+': '+d.text+(d.ok?' (fine)':' (needs him)'):undefined)(deskOf(m))})),context:safeContext()};
+  const body={...p,world:{name:w.name,heat:w.heat,topics:w.topics,leader:pm?pm.name+' of '+lgParty(pm.party).name:'none',laws:w.laws.filter(l=>lawLive(l)&&!l.off).map(lawText).slice(0,8),nation:nationBrief(),parties:w.parties.map(x=>({id:x.id,name:x.name,motto:x.motto,stance:x.stance,popularity:w.pop[x.id]}))},roster:lgActive().map(m=>({id:m.id,name:m.name,party:m.party,role:m.role,persona:m.persona,wants:m.wants,saysOften:m.quote,rival:(relOf(m).rival||{}).name,desk:(d=>d?d.name+': '+d.text+(d.ok?' (fine)':' (needs him)'):undefined)(deskOf(m))})),context:safeContext()};
   for(let i=0;;i++){
     let d;try{const r=await fetch(LG_FN_URL,{method:'POST',headers:await fnHeaders(),body:JSON.stringify(body)});d=await r.json();}catch(e){d={error:e.message};}
     if(!d.error||i>=1||!_isTransient(d.error))return d;

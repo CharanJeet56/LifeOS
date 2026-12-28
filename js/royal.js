@@ -2,12 +2,12 @@
 // DASHBOARD — next moves, rank, quests, the year at a glance
 // ═══════════════════════════════════════════════════════════════
 const RANKS=[[0,'Commoner'],[400,'Squire'],[1200,'Knight'],[2600,'Baron'],[4800,'Viscount'],[8000,'Count'],[12500,'Duke'],[19000,'Prince'],[28000,'King'],[42000,'Emperor']];
-const DASH=[['stage','The court and headlines',8],['hero','Money today',4],['pulse','This week in numbers',12],['quests','Rank and quests',4],['house','LifeGram debate',4],['tasks','Today’s tasks',4],['moves','Your next moves',12],['score','Life Health Score',8],['insights','Smart insights',4],['upcoming','Coming up',4],['mommo','Mommo’s take',4],['habits','Habits this week',4],['stats','Quick numbers',12],['tapestry','Your year',12],['memory','On this day',12],['carousel','Stats carousel',12]];
+const DASH=[['stage','The court and headlines',8],['hero','Money, facts and news',4],['pulse','This week in numbers',12],['quests','Rank and quests',4],['house','LifeGram debate',4],['tasks','Today’s tasks',4],['moves','Your next moves',12],['score','Life Health Score',8],['insights','Smart insights',4],['upcoming','Coming up',4],['mommo','Mommo’s take',4],['habits','Habits this week',4],['stats','Quick numbers',12],['tapestry','Your year',12],['memory','On this day',12],['carousel','Stats carousel',12],['wrapped','Wrapped',12]];
 function dashCfg(){const d=DB.settings.dash||(DB.settings.dash={});if(d.v!==2){d.v=2;d.order=[];d.off=[...new Set([...(d.off||[]),'carousel','stats'])];}d.order=(d.order||[]).filter(k=>DASH.some(x=>x[0]===k));DASH.forEach(x=>{if(!d.order.includes(x[0]))d.order.push(x[0]);});return d;}
 function buildDash(){
   const pg=$('#page-dashboard'),g=document.createElement('div');g.id='dash';const put=(k,el,cls='card')=>{if(typeof el==='string'){const d=document.createElement('section');d.className=cls;d.innerHTML=el;el=d;}el.dataset.dash=k;el.style.setProperty('--w',DASH.find(x=>x[0]===k)[2]);el.classList.remove('mb14','mt14');g.appendChild(el);};
   const head=(t,b='')=>`<div class="dash-head"><h2>${t}</h2>${b}</div>`,tl=$('#d-tasks-list').closest('.card'),ins=$('#d-insights').closest('.card'),hb=$('#d-habits-row').closest('.card'),stats=$('#d-spent').closest('.grid4');
-  const sg=document.createElement('section');mountStage(sg);put('stage',sg,'');put('hero',$('#page-dashboard .ql-hero'));put('pulse','<div id="pulse"></div>','pulse-wrap');
+  const sg=document.createElement('section');mountStage(sg);put('stage',sg,'');put('hero',mountDeck($('#page-dashboard .ql-hero')),'');put('pulse','<div id="pulse"></div>','pulse-wrap');
   put('moves','<div id="moves"></div>','moves-wrap');
   put('score',$('#health-score-card'));
   put('quests','<div id="rank"></div><div id="quests"></div><button class="link" onclick="goQuests()">Edit quests and points</button>');
@@ -16,7 +16,7 @@ function buildDash(){
   put('mommo',$('#dash-mommo'));put('stats',stats);
   put('tapestry',head('Your year','<div class="tap-key">Quiet<i></i><i></i><i></i><i></i><i></i>Full</div>')+'<div id="tapestry"></div>');
   tl.innerHTML=head('Tasks',`<button class="link" onclick="navigate('tasks')">Open board</button>`)+`<form class="dash-plan" onsubmit="event.preventDefault();planAsk(this.q.value);this.reset()"><input name="q" aria-label="Plan with one prompt" placeholder="Tell me a goal, I’ll plan it"/><button class="btn btn-amber btn-sm">Plan</button></form><div id="d-tasks-list"></div>`;put('tasks',tl);hb.innerHTML=head('Habits this week',`<button class="link" onclick="navigate('tasks')">Edit</button>`)+'<div id="d-habits-row" hidden></div><div id="d-habits"></div>';put('habits',hb);put('insights',ins);
-  put('memory',head('On this day')+'<div id="d-memory"></div>');put('carousel',$('#dash-carousel'));
+  put('memory',head('On this day')+'<div id="d-memory"></div>');put('carousel',$('#dash-carousel'));put('wrapped','<div id="d-wrapped"></div>','');
   pg.innerHTML='';pg.appendChild(g);
   const f=document.createElement('button');f.className='btn btn-outline';f.style.margin='20px auto';f.style.display='block';f.textContent='Customise dashboard';f.onclick=editDash;pg.appendChild(f);
   applyDash();
@@ -58,7 +58,7 @@ function nextMoves(){
   const r=routineFor(t),d=workDay(t),left=r.filter(x=>!routineDone(x,d.v[x.id])).length;if(wd&&r.length&&left&&h>=11&&(DB.shift||DB.corpAttendance[t]))add(75,'list-checks',left+' routine item'+(left>1?'s':'')+' left','Tick them and your update writes itself','Open routine',"navigate('corporate')");
   const gaps=qlGapDays();if(gaps.length)add(gaps.length>2?80:55,'wallet','Fill in '+gaps.length+' day'+(gaps.length>1?'s':'')+' of spending',gaps.slice(0,3).map(qlDay).join(', '),'Fill in',`openQuickLog('','${gaps[0]}')`);
   if(!DB.expenses.some(e=>e.date===t&&!e.auto)&&h>=18)add(72,'wallet','What did you spend today?','Ten seconds, one line','Log it','openQuickLog()');
-  const wk=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);if(wk<15)add(h>=17?65:45,'graduation-cap',wk?(15-wk).toFixed(1)+' study hours to go this week':'Begin this week’s study','One hour today is worth 20 XP','Start focus',"navigate('distraction')");
+  const wk=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);if(wk<15)add(h>=17?65:45,'graduation-cap',wk?(15-wk).toFixed(1)+' study hours to go this week':'Begin this week’s study','One hour today is worth 20 XP','Log study',"navigate('skills')");
   const hb=DB.habits.filter(x=>!(x.log||[]).includes(t));if(hb.length)add(h>=20?68:40,'target',hb[0].name,hb.length>1?'and '+(hb.length-1)+' more habit'+(hb.length>2?'s':''):'Last habit for today','Done',`toggleHabitToday('${hb[0].id}')`);
   const unp=DB.students.filter(s=>!s.paid&&s.fee);if(unp.length)add(50,'hand-coins','Collect '+fmt(total(unp,s=>s.fee)),unp.length+' student'+(unp.length>1?'s':'')+' yet to pay','See who',"navigate('income')");
   const w=DB.lifegram.world;if(w&&w.election&&!w.election.my&&elPhase(w.election)==='voting')add(70,'vote','Polls are open','Closes in '+leftText(w.election.end-Date.now()),'Vote',"lgTab='election';navigate('lifegram')");
@@ -74,7 +74,7 @@ function renderRoyalDash(){
   $$('#moves [data-go]').forEach((b,i)=>b.onclick=()=>{const j=mv[i].go;new Function(j)();});
   const p=s.next?(s.xp-s.from)/(s.next[0]-s.from)*100:100;
   $('#rank').innerHTML=`<div class="rank"><div class="crest">${ico('crown')}<i>${s.i+1}</i></div><div><h2>${s.rank}</h2><p>${s.next?(s.next[0]-s.xp).toLocaleString('en-IN')+' XP to '+s.next[1]:'The highest rank'}</p></div><div class="flame">${ico('flame')}<b>${s.streak}</b></div></div>${bar(p)}`;
-  $('#quests').innerHTML=questRows();questCheer(s);renderStage();renderPulse();
+  $('#quests').innerHTML=questRows();questCheer(s);renderStage();renderDeck();renderPulse();renderWrCard();
   const up=upcoming(10);$('#d-up').innerHTML=up.length?up.slice(0,5).map(upRow).join(''):'<p class="text-dim">Nothing in the next 10 days.</p>';
   renderHouseCard();
   // The year, one stitch per day
@@ -82,8 +82,9 @@ function renderRoyalDash(){
   for(let w=0;w<wks;w++){const d0=dayAt(st,w*7),mo=ymName(d0.slice(0,7),{month:'short'});lab+=`<span>${mo!==pm&&+d0.slice(8)<=7?mo:''}</span>`;pm=mo;for(let i=0;i<7;i++){const d=dayAt(d0,i),l=dayLevel(s.ix[d]);c+=d>t?'<i class="x"></i>':`<i class="l${l}${d===t?' now':''}" title="${qlDay(d)}: ${l} of 5" onclick="openDay('${d}')"></i>`;}}
   const act=Object.entries(s.ix).filter(([d,x])=>d>=st&&d<=t&&dayLevel(x)>0).length;
   $('#tapestry').innerHTML=`<div class="tap-m" style="--n:${wks}">${lab}</div><div class="tap" style="--n:${wks}">${c}</div><p class="text-dim mt8">${act} active days here. Each stitch counts spending, study, habits, work and fitness or journal. Tap one to open the day.</p>`;
-  const wkd=Array.from({length:7},(_,i)=>dayAt(t,i-6));
-  $('#d-habits').innerHTML=DB.habits.length?`<div class="hgrid"><span></span>${wkd.map(d=>`<em class="${d===t?'now':''}">${new Date(d+'T12:00').toLocaleDateString('en-IN',{weekday:'narrow'})}</em>`).join('')}${DB.habits.slice(0,7).map(h=>`<span>${E(h.name)}</span>${wkd.map(d=>{const on=(h.log||[]).includes(d);return`<button class="${on?'on':''}" aria-label="${E(h.name)}, ${qlDay(d)}" aria-pressed="${on}" onclick="habitFlip('${h.id}','${d}')"></button>`;}).join('')}`).join('')}</div>`:'<p class="text-dim">Add habits in Tasks & Routine.</p>';
+  // One habit shows five weeks, two show two weeks, more show one, so the card is always full
+  const hb=DB.habits.slice(0,6),hw=hb.length===1?5:hb.length===2?2:1,wkd=Array.from({length:7*hw},(_,i)=>dayAt(t,i-7*hw+1));
+  $('#d-habits').innerHTML=hb.length?hb.map(h=>{const L=h.log||[],n=wkd.filter(d=>L.includes(d)).length,k=calcStreak(L);return`<div class="hb1"><header><b>${E(h.name)}</b><span>${k>1?k+' day streak':n+' of '+wkd.length+' days'}</span></header><div class="hb-g">${wkd.slice(0,7).map(d=>`<em class="${new Date(d+'T12:00').getDay()===new Date().getDay()?'now':''}">${new Date(d+'T12:00').toLocaleDateString('en-IN',{weekday:'narrow'})}</em>`).join('')}${wkd.map(d=>{const on=L.includes(d);return`<button class="${on?'on':''}${d===t?' now':''}" aria-label="${E(h.name)}, ${qlDay(d)}" aria-pressed="${on}" onclick="habitFlip('${h.id}','${d}')"></button>`;}).join('')}</div></div>`;}).join(''):'<p class="text-dim">Add habits in Tasks & Routine.</p>';
   const md=t.slice(4),mem=[...DB.posts.filter(p=>p.date&&p.date<t&&(p.date.slice(4)===md||p.date===dayAt(t,-30)||p.date===dayAt(t,-7))&&!p.archived).map(p=>[p.date,p.text]),...[7,30,90,365].map(n=>dayAt(t,-n)).filter(d=>s.ix[d]&&dayLevel(s.ix[d])).map(d=>{const x=s.ix[d];return[d,[x.n?fmt(x.ex)+' spent':'',x.st?x.st+'h studied':'',x.tk?x.tk+' task'+(x.tk>1?'s':'')+' done':'',x.at?(TYPE_NAME[x.at]||x.at)+' day':''].filter(Boolean).join(', ')];}).filter(x=>x[1])].slice(0,4);
   $('#d-memory').innerHTML=mem.length?mem.map(m=>`<button class="mem" onclick="openDay('${m[0]}')"><em>${daysBetween(m[0],t)===365?'A year ago':daysBetween(m[0],t)+' days ago'}</em><span class="money">${E(mask(m[1]))}</span></button>`).join(''):'<p class="text-dim">Memories appear here as your history grows.</p>';
 }

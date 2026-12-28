@@ -58,7 +58,7 @@ function checkAutoReset(){
   if(ar.daily==='tasks-done')DB.tasks=DB.tasks.filter(tk=>!tk.done);
   // Weekly
   const lastWeekCheck=localStorage.getItem('lifeos_last_week_reset');const weekNum=getWeekNum();
-  if(lastWeekCheck!==String(weekNum)){localStorage.setItem('lifeos_last_week_reset',weekNum);if(ar.weekly==='wastedLog')DB.wastedLog=[];if(ar.weekly==='studyLog')DB.studyLog=[];}
+  if(lastWeekCheck!==String(weekNum)){localStorage.setItem('lifeos_last_week_reset',weekNum);if(ar.weekly==='studyLog')DB.studyLog=[];}
   saveDB();
 }
 function getWeekNum(){const d=new Date();const jan1=new Date(d.getFullYear(),0,1);return Math.ceil((((d-jan1)/86400000)+jan1.getDay()+1)/7);}

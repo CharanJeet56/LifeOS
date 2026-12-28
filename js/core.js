@@ -151,7 +151,7 @@ function closeSidebar(){
 // ═══════════════════════════════════════════════════════════════
 // NAVIGATION
 // ═══════════════════════════════════════════════════════════════
-const PAGE_TITLES={dashboard:'Dashboard',corporate:'Corporate',autopilot:'Autopilot',finance:'Finance Engine',nextplan:'Monthly Planner',credit:'Credit + Invest',invincibles:'Invincibles',skills:'Skills & Learning',tasks:'Tasks & Routine',distraction:'Anti-Distraction',income:'Income & Teaching',goals:'Goals & Family',analytics:'Analytics',report:'Reports',sysctl:'System Control',lifefeed:'LifeFeed',fitness:'Fitness',mommo:'Mommo AI',lifegram:'LifeGram'};
+const PAGE_TITLES={dashboard:'Dashboard',corporate:'Corporate',autopilot:'Autopilot',finance:'Finance Engine',nextplan:'Monthly Planner',credit:'Credit + Invest',invincibles:'Invincibles',skills:'Skills & Learning',tasks:'Tasks & Routine',income:'Income',wrapped:'Wrapped',goals:'Goals & Family',analytics:'Analytics',report:'Reports',sysctl:'System Control',lifefeed:'LifeFeed',fitness:'Fitness',mommo:'Mommo AI',lifegram:'LifeGram'};
 function greeting(){const h=new Date().getHours();return h<4?'Still up, Charan?':(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', Charan';}
 function navigate(page){
   $$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===page));
@@ -169,7 +169,7 @@ function navigate(page){
   if(page==='autopilot')renderAutopilot();
   if(page==='sysctl')renderSystem();
   if(page==='credit'){renderInvestments();renderCibilHistory();}
-  if(page==='distraction')renderDistStats();
+  if(page==='wrapped')renderWrapped();
   if(page==='nextplan')renderNextPlan();
   if(page==='income'){renderIncome();renderCourses();renderStudents();renderSplits();}
   if(page==='goals'){renderGoals();renderFamily();}
