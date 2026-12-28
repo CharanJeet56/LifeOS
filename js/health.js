@@ -53,7 +53,7 @@ function computeHealthScore(){
 
   // ── Pillar 4: Side Income vs Goal (0-10) ───────────────────
   const sideInc = DB.income
-    .filter(i=>i.date&&i.date.startsWith(mPfx)&&i.type!=='salary')
+    .filter(i=>i.date&&i.date.startsWith(mPfx)&&isSide(i))
     .reduce((a,i)=>a+i.amount, 0);
   const sideGoal = DB.settings.sideGoal||10000;
   const p4 = Math.min(15, Math.round(sideInc/sideGoal*15));
@@ -230,7 +230,7 @@ function renderHsHistory(currentColor){
   const months = [];
   for(let i=5; i>=0; i--){
     const d = new Date();
-    d.setMonth(d.getMonth()-i);
+    d.setDate(1);d.setMonth(d.getMonth()-i);
     const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
     const label = d.toLocaleDateString('en-IN',{month:'short'});
     months.push({ key, label, score: hist[key] ?? null });

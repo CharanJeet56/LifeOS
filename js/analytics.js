@@ -5,8 +5,16 @@ const CHART_DEFAULTS={responsive:true,maintainAspectRatio:true,plugins:{legend:{
 const PIE_OPTS={...CHART_DEFAULTS,scales:{}};
 const activeCharts={};
 function destroyChart(id){if(activeCharts[id]){activeCharts[id].destroy();delete activeCharts[id];}}
+// The chart library loads the first time a chart is needed, so the app itself opens faster
+const chartWait={};let chartLoad=null;
+function chartLib(){
+  if(chartLoad)return;chartLoad=document.createElement('script');chartLoad.src='vendor/chart-4.4.0.js';
+  chartLoad.onload=()=>Object.keys(chartWait).forEach(id=>{const a=chartWait[id];delete chartWait[id];mkChart(id,...a);});
+  chartLoad.onerror=()=>{chartLoad.remove();chartLoad=null;};document.head.appendChild(chartLoad);
+}
 function mkChart(id,type,data,opts){
   destroyChart(id);const el=$(('#'+id));if(!el)return;
+  if(typeof Chart==='undefined'){chartWait[id]=[type,data,opts];chartLib();return;}
   activeCharts[id]=new Chart(el,{type,data,options:{...CHART_DEFAULTS,...opts}});
   return activeCharts[id];
 }
@@ -119,7 +127,7 @@ function renderFinAnalytics(){
 function renderCorpAnalytics(){
   const now=new Date();
   const mPfx=mPfxOf(now.getFullYear(),now.getMonth());
-  const lmD=new Date(now);lmD.setMonth(now.getMonth()-1);
+  const lmD=new Date(now);lmD.setDate(1);lmD.setMonth(now.getMonth()-1);
   const lmPfx=mPfxOf(lmD.getFullYear(),lmD.getMonth());
 
   const att=Object.entries(DB.corpAttendance).filter(([d])=>d.startsWith(mPfx));

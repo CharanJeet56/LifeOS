@@ -5,6 +5,12 @@ const ymNow=()=>today().slice(0,7);
 const ymAdd=(ym,n)=>{const[y,m]=ym.split('-').map(Number);return ymdLocal(new Date(y,m-1+n,1)).slice(0,7);};
 const ymName=(ym,o)=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-IN',o||{month:'long',year:'numeric'});};
 const dayAt=(ds,n)=>{const d=new Date(ds+'T12:00');d.setDate(d.getDate()+n);return ymdLocal(d);};
+// Dates people read: "Tue, 5 Jan", with the year when it is not this year
+const dayText=ds=>/^\d{4}-\d\d-\d\d/.test(ds||'')?qlDay(ds)+(ds.slice(0,4)===today().slice(0,4)?'':' '+ds.slice(0,4)):'';
+const isSide=i=>!['salary','split','borrowed'].includes(i.type);
+// Money that comes in raises the bank balance, the same way an expense lowers it
+function moneyIn(i){if(DB.settings.balance>0&&i.date===today()){DB.settings.balance+=i.amount;i.bal=1;}return i;}
+function moneyOut(i){if(i&&i.bal)DB.settings.balance=Math.max(0,DB.settings.balance-i.amount);}
 const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
 const total=(a,f)=>a.reduce((x,e)=>x+(+(f?f(e):e.amount)||0),0);
 const attType=v=>v?(v.type||(typeof v==='string'?v:'')):'';
@@ -105,6 +111,7 @@ function editItem(c,id){
   const m=COLL[c],it=collGet(c).find(x=>x.id===id);if(!m||!it)return;
   openEditor({title:'Edit '+m.name,value:it,fields:m.f(),del:()=>window[m.del](id),onSave:o=>{
     if(c==='expenses'&&o.amount!==it.amount&&DB.settings.balance>0)DB.settings.balance=Math.max(0,DB.settings.balance+it.amount-o.amount);
+    if(c==='income'&&it.bal)DB.settings.balance=Math.max(0,DB.settings.balance-it.amount+o.amount);
     if(c==='skills'){o.total=Math.max(1,o.total||1);o.comp=Math.min(o.total,o.comp||0);if(o.comp>=o.total&&!it.masteredDate)it.masteredDate=today();}
     Object.assign(it,o);saveDB();m.re();renderDashboard();toast('Saved','good');
   }});
@@ -124,7 +131,7 @@ function decorate(root){
 function binAdd(c,it){DB.bin=[{c,it:JSON.parse(JSON.stringify(it)),at:Date.now()},...(DB.bin||[])].slice(0,60);}
 function binRestore(i){
   const b=(DB.bin||[])[i];if(!b)return;const arr=collGet(b.c);
-  if(!arr.some(x=>x.id===b.it.id)){collSet(b.c,[...arr,b.it]);if(b.c==='expenses'&&DB.settings.balance>0)DB.settings.balance=Math.max(0,DB.settings.balance-b.it.amount);}
+  if(!arr.some(x=>x.id===b.it.id)){collSet(b.c,[...arr,b.it]);if(b.c==='expenses'&&DB.settings.balance>0)DB.settings.balance=Math.max(0,DB.settings.balance-b.it.amount);if(b.c==='income'&&b.it.bal)DB.settings.balance+=b.it.amount;}
   DB.bin.splice(i,1);saveDB();const p=$('.page.active');if(p)navigate(p.id.replace('page-',''));toast('Restored','good');
 }
 function initKit(){

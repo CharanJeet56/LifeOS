@@ -2,8 +2,7 @@
 // MONTHLY PLANNER  (multi-month, checkbox-based, no auto-apply)
 // ═══════════════════════════════════════════════════════════════
 function getNextMonthKey(){
-  const d=new Date();d.setMonth(d.getMonth()+1);
-  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  return ymAdd(ymNow(),1);
 }
 function planLabel(ym){
   const [y,m]=ym.split('-').map(Number);
@@ -84,7 +83,7 @@ function renderNextPlan(){
       il.innerHTML='<table class="tbl"><thead><tr><th>✓</th><th>Source</th><th>Type</th><th>Amount</th><th></th></tr></thead><tbody>'+
         p.income.map(i=>`<tr style="${i.done?'opacity:.55':''}">
           <td><div class="habit-check ${i.done?'done':''}" style="cursor:pointer" onclick="togglePlanItem('inc','${i.id}')">${i.done?'✓':''}</div></td>
-          <td style="${i.done?'text-decoration:line-through':''}">${i.source}</td>
+          <td style="${i.done?'text-decoration:line-through':''}">${E(i.source)}</td>
           <td><span class="badge" style="background:var(--bg3);color:var(--text2);font-size:9px">${E(i.type)}</span></td>
           <td class="text-green font-mono">${fmt(i.amount)}</td>
           <td><button class="del-btn" onclick="delPlanItem('inc','${i.id}')">✕</button></td>

@@ -74,15 +74,15 @@ function addExpense(){
 function renderExpenses(){
   const tf=$('#exp-filter-tag').value;const cf=$('#exp-filter-cat').value;
   const rf=$('#exp-filter-range')?$('#exp-filter-range').value:'this-week';
-  let ex=[...DB.expenses].reverse();
+  let ex=[...DB.expenses].reverse().sort((a,b)=>b.date.localeCompare(a.date));
   const range=getExpRange(rf);
   if(range)ex=ex.filter(e=>e.date&&e.date>=range.from&&e.date<=range.to);
   if(tf)ex=ex.filter(e=>e.tag===tf);if(cf)ex=ex.filter(e=>e.cat===cf);
-  const tb=$('#exp-tbody');tb.innerHTML='';
-  if(!ex.length){tb.innerHTML='<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px;font-size:12px">No expenses in this range</td></tr>';}
+  const tb=$('#exp-tbody');let rows='';
+  if(!ex.length){rows='<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px;font-size:12px">No expenses in this range</td></tr>';}
   ex.slice(0,200).forEach(e=>{
-    tb.innerHTML+=`<tr>
-      <td class="text-dim" style="font-size:11px">${e.date}</td>
+    rows+=`<tr>
+      <td class="text-dim" style="font-size:11px">${dayText(e.date)}</td>
       <td>${qlEsc(e.desc||'—')}</td>
       <td class="text-dim" style="font-size:11px">${qlEsc(e.cat)}</td>
       <td><span class="badge badge-${e.tag==='Need'?'need':e.tag==='Waste'?'waste':'inv'}">${e.tag}</span></td>
@@ -90,6 +90,7 @@ function renderExpenses(){
       <td><button class="del-btn" onclick="delExpense('${e.id}')">✕</button></td>
     </tr>`;
   });
+  tb.innerHTML=rows;
   const rtot=ex.reduce((a,e)=>a+e.amount,0);
   if($('#exp-range-total'))$('#exp-range-total').textContent=fmt(rtot);
   if($('#exp-range-count'))$('#exp-range-count').textContent=ex.length+' item'+(ex.length===1?'':'s');
@@ -97,8 +98,8 @@ function renderExpenses(){
 }
 function delExpense(id){
   const exp=DB.expenses.find(e=>e.id===id);
-  if(exp&&DB.settings.balance>=0){DB.settings.balance=DB.settings.balance+exp.amount;}
-  DB.expenses=DB.expenses.filter(e=>e.id!==id);saveDB();renderExpenses();toast('Expense removed, balance restored','info');
+  if(exp&&DB.settings.balance>0){DB.settings.balance=DB.settings.balance+exp.amount;}
+  DB.expenses=DB.expenses.filter(e=>e.id!==id);saveDB();renderExpenses();toast('Expense removed','info');
 }
 function renderFinanceSummary(){
   const now_=new Date();const m=now_.getMonth();const y=now_.getFullYear();
@@ -117,11 +118,11 @@ function renderFinanceSummary(){
   if($('#daily-budget-input')&&DB.settings.dailyBudget>0&&!$('#daily-budget-input').value)$('#daily-budget-input').value=DB.settings.dailyBudget;
   // Budget progress bars
   const todaySpend=DB.expenses.filter(e=>e.date===today()).reduce((a,e)=>a+e.amount,0);
-  const todayPct=dailyBudget?Math.min(100,Math.round(todaySpend/dailyBudget*100)):0;
-  const monthPct=budget?Math.min(100,Math.round(total/budget*100)):0;
+  const todayPct=dailyBudget?Math.round(todaySpend/dailyBudget*100):0;
+  const monthPct=budget?Math.round(total/budget*100):0;
   const todayBar=$('#budget-today-bar');const monthBar=$('#budget-month-bar');
-  if(todayBar){todayBar.style.width=todayPct+'%';todayBar.style.background=todayPct>100?'var(--red)':todayPct>80?'var(--amber)':'var(--green)';}
-  if(monthBar){monthBar.style.width=monthPct+'%';monthBar.style.background=monthPct>100?'var(--red)':monthPct>80?'var(--amber)':'var(--green)';}
+  if(todayBar){todayBar.style.width=Math.min(100,todayPct)+'%';todayBar.style.background=todayPct>100?'var(--red)':todayPct>80?'var(--amber)':'var(--green)';}
+  if(monthBar){monthBar.style.width=Math.min(100,monthPct)+'%';monthBar.style.background=monthPct>100?'var(--red)':monthPct>80?'var(--amber)':'var(--green)';}
   const todayLabel=$('#budget-today-label');const monthLabel=$('#budget-month-label');
   if(todayLabel)todayLabel.textContent=fmt(todaySpend)+' / '+fmt(dailyBudget)+' daily';
   if(monthLabel)monthLabel.textContent=fmt(total)+' / '+fmt(budget);

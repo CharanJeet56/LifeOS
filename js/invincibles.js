@@ -74,7 +74,7 @@ function toggleInBase(id,i){const d=debtById(id),e=d.emiLog[i];e.inBase=!e.inBas
 function settleReview(id,all){const d=debtById(id);d.emiLog.forEach(e=>{if(!e.checked){e.inBase=all;e.checked=1;}});recalcDebt(d);debtChanged(all?'Fixed. Now '+Math.round(d.paid/d.total*100)+'% cleared.':'Kept as they are');}
 
 function openDebtTracker(id){
-  const d=debtById(id);if(!d)return;recalcDebt(d);const log=d.emiLog,p=d.paid/d.total*100,base=debtBasePaid(d),inB=total(log.filter(e=>e.inBase));
+  const d=debtById(id);if(!d)return;recalcDebt(d);const log=d.emiLog,p=d.total?d.paid/d.total*100:0,base=debtBasePaid(d),inB=total(log.filter(e=>e.inBase));
   const by={};log.filter(e=>!e.inBase).forEach(e=>{const k=(e.date||'').slice(0,7);by[k]=(by[k]||0)+e.amount;});
   const ks=Array.from({length:8},(_,i)=>ymAdd(ymNow(),i-7)),mx=Math.max(1,...ks.map(k=>by[k]||0));
   openModal(d.label,`<div id="debt-detail-open"></div>
@@ -116,7 +116,7 @@ function renderDebts(){
   const pl=payoffPlan(0,'small');$('#inv-months').textContent=!act.length?'Free':pl?ymName(ymAdd(ymNow(),pl.months),{month:'short',year:'numeric'}):'Set amounts';
   $('#inv-crown').innerHTML=`<div class="flex justify-between"><span>${fmt(paid)} of ${fmt(all)} conquered</span><b>${all?(paid/all*100).toFixed(1):0}%</b></div>${bar(all?paid/all*100:0)}`;
   const mon=ymNow(),card=d=>{
-    const p=d.paid/d.total*100,due=debtNextDue(d),dl=due?daysBetween(today(),due):null,un=debtBasePaid(d)>0?(d.emiLog||[]).filter(e=>!e.checked):[],paidM=total((d.emiLog||[]).filter(e=>!e.inBase&&(e.date||'').startsWith(mon))),mo=d.emi>0?Math.ceil(debtLeft(d)/d.emi):null;
+    const p=d.total?d.paid/d.total*100:0,due=debtNextDue(d),dl=due?daysBetween(today(),due):null,un=debtBasePaid(d)>0?(d.emiLog||[]).filter(e=>!e.checked):[],paidM=total((d.emiLog||[]).filter(e=>!e.inBase&&(e.date||'').startsWith(mon))),mo=d.emi>0?Math.ceil(debtLeft(d)/d.emi):null;
     return`<article class="inv-card" style="--c:${d.color||'var(--amber)'}"><header><div><h3>${E(d.label)}</h3><span>${debtDone(d)?'Cleared on '+(d.completedDate||'an unknown date'):dl==null?(mo?'About '+mo+' month'+(mo>1?'s':'')+' to go':'No monthly amount set'):dl<0?'Due '+-dl+' day'+(dl<-1?'s':'')+' ago':dl===0?'Due today':'Due in '+dl+' day'+(dl>1?'s':'')}</span></div><b>${p.toFixed(p<100&&p%1?1:0)}%</b></header>
       <div class="inv-bar"><i style="width:${p}%"></i>${[25,50,75].map(m=>`<u style="left:${m}%" class="${p>=m?'hit':''}"></u>`).join('')}</div>
       <div class="inv-nums"><div><span>Left</span><b class="money">${fmt(debtLeft(d))}</b></div><div><span>Paid</span><b class="money">${fmt(d.paid)}</b></div><div><span>Monthly</span><b class="money">${fmt(d.emi||0)}</b></div><div><span>This month</span><b class="money ${paidM?'text-green':''}">${paidM?fmt(paidM):'Not yet'}</b></div></div>

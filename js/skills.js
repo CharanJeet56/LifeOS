@@ -63,11 +63,11 @@ function renderSkills(){
 }
 function updateSkillProgress(id){
   const s=DB.skills.find(x=>x.id===id);if(!s)return;
-  const c=parseInt(prompt('Sub-topics completed (out of '+s.total+')?',s.comp));if(isNaN(c)||c<0)return;
-  s.comp=Math.min(s.total,c);
-  if(s.comp>=s.total&&!s.masteredDate){s.masteredDate=today();toast('🎓 '+s.name+' MASTERED! Outstanding!','good');}
-  else toast('Progress updated!','good');
-  saveDB();renderSkills();
+  openEditor({title:s.name,value:s,fields:[{k:'comp',label:'Sub-topics finished, out of '+s.total,type:'number',full:1}],onSave:o=>{
+    s.comp=Math.max(0,Math.min(s.total,Math.round(o.comp)||0));
+    if(s.comp>=s.total&&!s.masteredDate){s.masteredDate=today();toast(s.name+' is finished. Well done!','good');}else toast('Progress saved','good');
+    saveDB();renderSkills();
+  }});
 }
 function delSkill(id){DB.skills=DB.skills.filter(s=>s.id!==id);saveDB();renderSkills();}
 let practiceData={topic:null,qs:[],idx:0,timerInt:null,elapsed:0};
@@ -82,5 +82,5 @@ function showPracticeQ(){
   clearInterval(practiceData.timerInt);practiceData.elapsed=0;
   practiceData.timerInt=setInterval(()=>{practiceData.elapsed++;const m=String(Math.floor(practiceData.elapsed/60)).padStart(2,'0');const s=String(practiceData.elapsed%60).padStart(2,'0');$('#practice-timer').textContent=m+':'+s;},1000);
 }
-function practiceReveal(){$('#practice-answer').innerHTML='💡 Think about: <strong>'+practiceData.qs[practiceData.idx%practiceData.qs.length]+'</strong><br>Write your answer, then review notes.';$('#practice-answer').style.display='block';}
+function practiceReveal(){$('#practice-answer').innerHTML='💡 Think about: <strong>'+E(practiceData.qs[practiceData.idx%practiceData.qs.length])+'</strong><br>Write your answer, then review notes.';$('#practice-answer').style.display='block';}
 function practiceNext(){practiceData.idx++;showPracticeQ();}

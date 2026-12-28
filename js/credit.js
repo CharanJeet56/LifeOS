@@ -17,7 +17,7 @@ function updateCibilDisplay(){
 }
 function renderCibilHistory(){
   updateCibilDisplay();const tb=$('#cibil-history-tbody');tb.innerHTML='';
-  [...DB.cibilHistory].reverse().slice(0,8).forEach(h=>{tb.innerHTML+=`<tr><td class="text-dim" style="font-size:11px">${h.date}</td><td class="text-amber text-mono">${h.score}</td></tr>`;});
+  [...DB.cibilHistory].reverse().slice(0,8).forEach(h=>{tb.innerHTML+=`<tr><td class="text-dim" style="font-size:11px">${dayText(h.date)}</td><td class="text-amber text-mono">${h.score}</td></tr>`;});
   renderCibilChart();renderInvPortfolioChart();renderCreditNetWorth();
 }
 function renderCibilChart(){
@@ -56,7 +56,7 @@ function addInvestment(){
 }
 function renderInvestments(){
   const tb=$('#inv-tbody');tb.innerHTML='';let total=0;
-  [...DB.investments].reverse().forEach(i=>{total+=i.amount;tb.innerHTML+=`<tr><td><span class="badge badge-inv" style="font-size:9px">${E(i.type)}</span></td><td>${E(i.name)}</td><td class="text-mono">${fmt(i.amount)}</td><td class="text-dim" style="font-size:11px">${i.date}</td><td><button class="del-btn" onclick="delInvestment('${i.id}')">✕</button></td></tr>`;});
+  [...DB.investments].reverse().forEach(i=>{total+=i.amount;tb.innerHTML+=`<tr><td><span class="badge badge-inv" style="font-size:9px">${E(i.type)}</span></td><td>${E(i.name)}</td><td class="text-mono">${fmt(i.amount)}</td><td class="text-dim" style="font-size:11px">${dayText(i.date)}</td><td><button class="del-btn" onclick="delInvestment('${i.id}')">✕</button></td></tr>`;});
   $('#invest-total').textContent=fmt(total);
 }
 function delInvestment(id){DB.investments=DB.investments.filter(i=>i.id!==id);saveDB();renderInvestments();}

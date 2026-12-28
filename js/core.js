@@ -76,7 +76,7 @@ const TIDY={
   expenses:{desc:'Expense',amount:0,cat:'Other',tag:'Need'},income:{amount:0,type:'other'},investments:{name:'Investment',type:'Other',amount:0},
   debts:{label:'Commitment',total:0,paid:0,emi:0,emiLog:[]},skills:{name:'Topic',total:1,comp:0},studyLog:{hrs:0,topic:'Study'},
   tasks:{title:'Task',cat:'personal',priority:'medium',done:false},habits:{name:'Habit',log:[]},timeBlocks:{label:'Block',start:'09:00',end:'10:00'},
-  goals:{name:'Goal',target:0,saved:0},familySupport:{name:'Family',amount:0},students:{name:'Student',fee:0},courses:{name:'Course'},splits:{person:'Someone',amount:0},
+  goals:{name:'Goal',target:0,saved:0},familySupport:{name:'Family',amount:0},students:{name:'Student',fee:0},courses:{name:'Course',lessons:[]},splits:{person:'Someone',amount:0},
   corpLogs:{text:'Work',status:'completed'},posts:{text:'',ts:0},bills:{desc:'Bill',amount:0,day:1,cat:'Other',tag:'Need'},autoIncome:{desc:'Income',amount:0,day:1,type:'other'},autoTasks:{title:'Task',every:'week',dow:'1',cat:'personal',priority:'medium'},
 };
 const DATED=['expenses','income','investments','studyLog','timeBlocks','corpLogs','posts','splits'];

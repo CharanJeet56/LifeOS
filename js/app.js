@@ -204,15 +204,20 @@ async function ensureSignedIn(){
 async function boot(){
   await ensureSignedIn();
   lockCheck();
-  await loadDB();
+  // This device's own copy opens at once. The cloud copy is checked right after, and merged in.
+  let quick=false;if(!localStorage.getItem(FRESH))try{const l=JSON.parse(localStorage.getItem(KEY));if(l&&l.expenses){initDB(l);quick=true;}}catch(e){}
+  if(!quick)await loadDB();
   buildDash();initKit();initSystem();initShell();
-  init();runAutopilot();initLifeGram();
+  init();if(!quick){runAutopilot();initLifeGram();}
   const st=(DB.settings.look||{}).start;
   if(sessionStorage.getItem('lifeos_page'))restoreCurrentPage();else if(st&&st!=='dashboard')navigate(st);
   if(document.querySelector('#page-dashboard.active'))$('#page-title-text').textContent=greeting();
   initQuickLog();
   booted=true;
+  if(quick){const was=localStorage.getItem(BASE_AT);await loadDB();runAutopilot();if(was!==localStorage.getItem(BASE_AT))afterSync();initLifeGram();}
   if(supa)supa.auth.getSession().then(({data})=>{if(data.session){$('#acct-email').textContent='Signed in as '+data.session.user.email;$('#pw-user').value=data.session.user.email;}});
   if(supa)supa.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&!leaving)location.reload();});
 }
 boot();
+// Fast opening, and opening without a connection
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.search==='?sw'))addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));

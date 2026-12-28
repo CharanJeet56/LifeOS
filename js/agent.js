@@ -66,7 +66,7 @@ const AG={
   add_income:{ic:'hand-coins',
     ok:a=>{const amount=agNum(a.amount,1,1e7),date=agPast(a.date);return amount&&date?{amount,note:agTxt(a.note),kind:['salary','teaching','freelance','split'].includes(a.kind)?a.kind:'other',date}:null;},
     say:a=>`Add income ${fmt(a.amount)}${a.note?' from '+a.note:''}, ${agDay(a.date)} (${a.kind})`,
-    run:a=>{const id=uid();DB.income.push({id,date:a.date,type:a.kind,amount:a.amount,note:a.note});return{op:'rm',c:'income',id};}},
+    run:a=>{const id=uid();DB.income.push(moneyIn({id,date:a.date,type:a.kind,amount:a.amount,note:a.note}));return{op:'rm',c:'income',id};}},
   mark_day:{ic:'building-2',
     ok:a=>{const where={office:'wfo',wfo:'wfo',home:'wfh',wfh:'wfh',leave:'leave',holiday:'holiday'}[String(a.where||'').toLowerCase()],date=a.date?agDate(a.date):today(),T=t=>/^([01]?\d|2[0-3]):[0-5]\d$/.test(t||'')?t.padStart(5,'0'):'',work=where==='wfo'||where==='wfh',i=work?T(a.in):'',o=work?T(a.out):'';
       if(!where||!date||date<dayAt(today(),-370)||date>(work?today():dayAt(today(),370))||(DB.shift&&date===today()))return null;const mins=i&&o?(toMin(o)-toMin(i)+1440)%1440:work?Math.round(agNum(a.hours,.25,18)*60):0,old=DB.corpAttendance[date];if(mins>1080||(attType(old)===where&&!mins))return null;return{where,date,mins,...(i?{in:i}:{}),...(o?{out:o}:{})};},
@@ -192,7 +192,7 @@ function agBackOp(u){
   else if(u.op==='water')DB.gym.water[u.date]=Math.max(0,(DB.gym.water[u.date]||0)-u.n);
   else if(u.op==='kg')DB.gym.weights=[...DB.gym.weights.filter(x=>x.id!==u.id),...u.old];
   else if(u.op==='goal'){const g=DB.goals.find(x=>x.id===u.id);if(g)g.saved=Math.max(0,g.saved-u.n);}
-  else if(u.op==='rm')DB[u.c]=DB[u.c].filter(x=>x.id!==u.id);
+  else if(u.op==='rm'){if(u.c==='income')moneyOut(DB.income.find(x=>x.id===u.id));DB[u.c]=DB[u.c].filter(x=>x.id!==u.id);}
   else if(u.op==='set'){const x=DB[u.c].find(q=>q.id===u.id);if(x){Object.assign(x,u.v);if(u.back)DB.settings.balance=(DB.settings.balance||0)+u.back;}}
   else if(u.op==='untick'){const x=DB.habits.find(q=>q.id===u.id);if(x)x.log=(x.log||[]).filter(d=>d!==u.date);}
   else if(u.op==='setting'){if(DB.settings[u.k]===u.to)DB.settings[u.k]=u.v;}         // if he changed it since, his change stays

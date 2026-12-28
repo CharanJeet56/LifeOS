@@ -4,7 +4,7 @@
 function runAutopilot(){
   if(!cloudLoaded)return;const t=today(),did=[];let ch=false;
   runBills();
-  (DB.autoIncome||[]).forEach(b=>{if(b.off)return;let ym=nextYM(b.last),g=0;while(billDue(ym,b.day)<=t&&g++<24){const id='inc-'+b.id+'-'+ym;if(!DB.income.some(i=>i.id===id)){DB.income.push({id,date:billDue(ym,b.day),type:b.type,amount:b.amount,note:b.desc,auto:true});if(b.balance)DB.settings.balance=(DB.settings.balance||0)+b.amount;did.push(b.desc+' received');}b.last=ym;ch=true;ym=nextYM(ym);}});
+  (DB.autoIncome||[]).forEach(b=>{if(b.off)return;let ym=nextYM(b.last),g=0;while(billDue(ym,b.day)<=t&&g++<24){const id='inc-'+b.id+'-'+ym;if(!DB.income.some(i=>i.id===id)){DB.income.push({id,date:billDue(ym,b.day),type:b.type,amount:b.amount,note:b.desc,auto:true,...(b.balance?{bal:1}:{})});if(b.balance)DB.settings.balance=(DB.settings.balance||0)+b.amount;did.push(b.desc+' received');}b.last=ym;ch=true;ym=nextYM(ym);}});
   (DB.autoTasks||[]).forEach(r=>{
     if(r.off)return;const d=new Date(),due=r.every==='day'||(r.every==='weekday'&&d.getDay()%6!==0)||(r.every==='week'&&d.getDay()===+r.dow)||(r.every==='month'&&d.getDate()===Math.min(+r.day||1,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));
     if(!due||r.last===t)return;r.last=t;ch=true;const id='auto-'+r.id+'-'+t;

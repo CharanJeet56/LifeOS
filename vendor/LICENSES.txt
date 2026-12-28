@@ -1,0 +1,2 @@
+chart-4.4.0.js: Chart.js, MIT License, Copyright (c) 2014-2022 Chart.js Contributors, https://github.com/chartjs/Chart.js
+supabase-2.121.0.js: supabase-js, MIT License, Copyright (c) 2020 Supabase, https://github.com/supabase/supabase-js

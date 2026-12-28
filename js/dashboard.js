@@ -18,7 +18,7 @@ function renderDashboard(){
   $('#d-learn-sub').textContent=done+'/'+total+' sub-topics';
   const now_=new Date();
   const mPfx_=now_.getFullYear()+'-'+String(now_.getMonth()+1).padStart(2,'0');
-  const sideInc=DB.income.filter(i=>i.date&&i.date.startsWith(mPfx_)&&i.type!=='salary').reduce((a,i)=>a+i.amount,0);
+  const sideInc=DB.income.filter(i=>i.date&&i.date.startsWith(mPfx_)&&isSide(i)).reduce((a,i)=>a+i.amount,0);
   const sideGoal=DB.settings.sideGoal||10000;
   if($('#d-side-inc'))$('#d-side-inc').textContent=fmt(sideInc);
   if($('#d-side-goal'))$('#d-side-goal').textContent='of '+fmt(sideGoal)+' goal';
