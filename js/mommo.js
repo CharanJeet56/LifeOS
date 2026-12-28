@@ -174,6 +174,9 @@ function mommoBubble(role,text){
   wrap.appendChild(av);wrap.appendChild(b);
   return {wrap,b};
 }
+// Which model answered, and how long it took
+const mommoVia=(m,ms)=>m?String(m).replace(/-/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase())+', '+Math.max(1,Math.round(ms/1000))+'s':'';
+function mommoTag(b,via){if(!b||!via)return;const s=document.createElement('small');s.className='mm-via';s.textContent=via;b.after(s);}
 function appendMommo(role,text){
   const chat=$('#mommo-chat');if(!chat)return null;
   const {wrap,b}=mommoBubble(role,text);chat.appendChild(wrap);mommoEnd();return b;
@@ -185,7 +188,7 @@ function renderMommo(){
   if(!hist.length){
     appendMommo('mommo',"Hey, I’m Mommo. I can see your money, study, work, goals and fitness. Ask me anything, like “how am I doing this month?”");
   } else {
-    hist.forEach(m=>appendMommo(m.role,m.text));
+    hist.forEach(m=>mommoTag(appendMommo(m.role,m.text),m.via));
   }
   setTimeout(mommoEnd,30);
 }
@@ -240,7 +243,7 @@ async function askMommo(){
   const typing=appendMommo('mommo','💭 thinking…');
   const look=JSON.parse(mask(JSON.stringify(buildLookup(q,prior))));
   const payload={question:mask(q),context:{lookup:look,...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text)}))};
-  let answer='';
+  let answer='',via='';const t0=Date.now();
   try{
     let attempt=0;
     while(true){
@@ -249,7 +252,7 @@ async function askMommo(){
         const res=await fetch(MOMMO_FN_URL,{method:'POST',headers:await fnHeaders(),body:JSON.stringify(payload)});
         data=await res.json();
       }catch(netErr){data={error:'network: '+netErr.message};}
-      if(data.answer){answer=cleanMommoText(data.answer);break;}
+      if(data.answer){answer=cleanMommoText(data.answer);via=mommoVia(data.model,Date.now()-t0);break;}
       const err=data.error||'';
       // Auto-retry transient rate-limit / overload errors (up to 2 times)
       if(_isTransient(err)&&attempt<2){
@@ -262,7 +265,7 @@ async function askMommo(){
       }
       // Give up — friendly message
       const own=lookupAnswer(q,look);
-      if(own)answer=own;
+      if(own){answer=own;via='Worked out by the app, the AI was busy';}
       else if(_isTransient(err)) answer='😮‍💨 Mommo is rate-limited on the free tier right now. Wait ~30–60s and ask again.';
       else answer=cleanMommoText(err||'Hmm, no response. Check the ask-mommo edge function.');
       break;
@@ -270,8 +273,8 @@ async function askMommo(){
   }catch(e){
     answer='⚠️ Could not reach Mommo. Check your connection and try again.';
   }
-  if(typing)typing.textContent=answer;mommoEnd();
+  if(typing){typing.textContent=answer;mommoTag(typing,via);}mommoEnd();
   // Only save real answers to history (not transient error notices)
-  if(answer && !answer.startsWith('😮')&&!answer.startsWith('⚠️')){const h2=[...h1,{role:'mommo',text:answer}];saveMommoHistory(h2);}
+  if(answer && !answer.startsWith('😮')&&!answer.startsWith('⚠️')){const h2=[...h1,{role:'mommo',text:answer,...(via?{via}:{})}];saveMommoHistory(h2);}
   mommoBusy=false;const s2=$('#mommo-send');if(s2){s2.disabled=false;s2.textContent='Ask';}
 }

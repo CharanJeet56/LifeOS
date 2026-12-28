@@ -293,3 +293,4 @@ body.kb .mm-ask{position:static}
 @media(max-height:700px){.wr-big{font-size:56px}.wr-in li{padding:6px 12px}}
 #content .ql-hero>div:nth-child(2){grid-template-columns:minmax(0,1fr)}
 .rule-sub{display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-height:190px;overflow-y:auto}.rule-sub>span{width:100%;color:var(--text2);font-size:15px}
+#mommo-chat>div:has(>.mm-via){flex-wrap:wrap}.mm-via{flex:0 0 100%;box-sizing:border-box;font-size:13px;color:var(--text3);padding-left:44px;margin-top:-3px}
