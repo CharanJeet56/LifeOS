@@ -189,7 +189,7 @@ function renderMommo(){
   chat.innerHTML='';$('#mm-wait').value=mommoWait();agBadge();
   const hist=getMommoHistory();
   if(!hist.length){
-    appendMommo('mommo',"Hey, I’m Mommo. I can see your money, study, work, goals and fitness. Ask me anything, or tell me what to do, like “fix the rest of my month”. I always check with you before I change something.");
+    appendMommo('mommo',"Hey, I’m Mommo. I can see your money, study, work, goals and fitness. Ask me anything, tell me what to do, like “fix the rest of my month”, or log your day in one line: “studied Python 2h, office 10 to 7, tea 30”. I always check with you before I change something.");
   } else {
     hist.forEach(m=>{const b=appendMommo(m.role,m.text);mommoTag(b,m.via);agShow(b,m.act);});
   }
@@ -242,10 +242,14 @@ async function askMommo(){
   const prior=getMommoHistory();
   const h1=[...prior,{role:'user',text:q}];saveMommoHistory(h1);
   appendMommo('user',q);
+  const fast=agQuick(q);if(fast){
+    const act={id:uid(),day:today(),st:'new',items:fast},text='Here is what I understood. Check it, then approve.',b=appendMommo('mommo',text);
+    mommoTag(b,'Instant, no AI used');agShow(b,act);mommoEnd();saveMommoHistory([...h1,{role:'mommo',text,via:'Instant, no AI used',act}]);return;
+  }
   mommoBusy=true;const sb=$('#mommo-send');if(sb){sb.disabled=true;sb.textContent='…';}
   const typing=appendMommo('mommo','💭 thinking…'),t0=Date.now();
   const look=JSON.parse(mask(JSON.stringify(buildLookup(q,prior))));
-  const payload={question:mask(q)+AG_HOW,context:{lookup:look,canChange:JSON.parse(mask(JSON.stringify(agContext()))),...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text+agMemory(m))})),wait:mommoWait()};
+  const payload={question:mask(q)+AG_HOW,context:agSlim({lookup:look,canChange:JSON.parse(mask(JSON.stringify(agContext()))),...safeContext()},q),history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text+agMemory(m))})),wait:mommoWait()};
   const tick=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(typing&&/^💭/.test(typing.textContent)&&n>2)typing.textContent='💭 thinking… '+n+'s'+(n>10?', waiting for the best model':'');},1000);
   let answer='',via='',act=null;
   try{
