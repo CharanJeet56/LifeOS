@@ -186,12 +186,12 @@ function appendMommo(role,text){
 }
 function renderMommo(){
   const chat=$('#mommo-chat');if(!chat)return;
-  chat.innerHTML='';$('#mm-wait').value=mommoWait();
+  chat.innerHTML='';$('#mm-wait').value=mommoWait();agBadge();
   const hist=getMommoHistory();
   if(!hist.length){
-    appendMommo('mommo',"Hey, I’m Mommo. I can see your money, study, work, goals and fitness. Ask me anything, like “how am I doing this month?”");
+    appendMommo('mommo',"Hey, I’m Mommo. I can see your money, study, work, goals and fitness. Ask me anything, or tell me what to do, like “fix the rest of my month”. I always check with you before I change something.");
   } else {
-    hist.forEach(m=>mommoTag(appendMommo(m.role,m.text),m.via));
+    hist.forEach(m=>{const b=appendMommo(m.role,m.text);mommoTag(b,m.via);agShow(b,m.act);});
   }
   setTimeout(mommoEnd,30);
 }
@@ -245,9 +245,9 @@ async function askMommo(){
   mommoBusy=true;const sb=$('#mommo-send');if(sb){sb.disabled=true;sb.textContent='…';}
   const typing=appendMommo('mommo','💭 thinking…'),t0=Date.now();
   const look=JSON.parse(mask(JSON.stringify(buildLookup(q,prior))));
-  const payload={question:mask(q),context:{lookup:look,...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text)})),wait:mommoWait()};
+  const payload={question:mask(q)+AG_HOW,context:{lookup:look,canChange:JSON.parse(mask(JSON.stringify(agContext()))),...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text+agMemory(m))})),wait:mommoWait()};
   const tick=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(typing&&/^💭/.test(typing.textContent)&&n>2)typing.textContent='💭 thinking… '+n+'s'+(n>10?', waiting for the best model':'');},1000);
-  let answer='',via='';
+  let answer='',via='',act=null;
   try{
     let attempt=0,lost=0;
     while(true){
@@ -256,7 +256,7 @@ async function askMommo(){
         const res=await fetch(MOMMO_FN_URL,{method:'POST',headers:await fnHeaders(),body:JSON.stringify(payload)});
         data=await res.json();
       }catch(netErr){data={error:'network: '+netErr.message};}
-      if(data.answer){answer=cleanMommoText(data.answer);via=mommoVia(data.model,Date.now()-t0);break;}
+      if(data.answer){const T=agTake(data.answer);if(T.acts.length)act={id:uid(),day:today(),st:'new',items:T.acts};answer=cleanMommoText(T.text)||(act?'Here is what I suggest.':'');if(T.tried&&!act)answer+=(answer?'\n\n':'')+'I could not find a step to take here. It may already be in place. Try telling me one clear thing to change.';via=mommoVia(data.model,Date.now()-t0);break;}
       const err=data.error||'';
       // The reply got lost on the way, often because the phone paused the app. Wait until he is back, then ask once more.
       if(/^network/.test(err)&&lost<2){
@@ -273,7 +273,7 @@ async function askMommo(){
         continue;
       }
       // Give up — friendly message
-      const own=lookupAnswer(q,look);
+      const own=agAsk(q)?'':lookupAnswer(q,look);
       if(own){answer=own;via='Worked out by the app, the AI was busy';}
       else if(/^network/.test(err))answer='⚠️ The connection dropped before my answer arrived. Keep the app open and ask again.';
       else if(_isTransient(err)) answer='😮‍💨 Mommo is rate-limited on the free tier right now. Wait ~30–60s and ask again.';
@@ -283,8 +283,8 @@ async function askMommo(){
   }catch(e){
     answer='⚠️ Could not reach Mommo. Check your connection and try again.';
   }
-  clearInterval(tick);if(typing){typing.textContent=answer;mommoTag(typing,via);}mommoEnd();
+  clearInterval(tick);if(typing){typing.textContent=answer;mommoTag(typing,via);agShow(typing,act);}mommoEnd();
   // Only save real answers to history (not transient error notices)
-  if(answer && !answer.startsWith('😮')&&!answer.startsWith('⚠️')){const h2=[...h1,{role:'mommo',text:answer,...(via?{via}:{})}];saveMommoHistory(h2);}
+  if(answer && !answer.startsWith('😮')&&!answer.startsWith('⚠️')){const h2=[...h1,{role:'mommo',text:answer,...(via?{via}:{}),...(act?{act}:{})}];saveMommoHistory(h2);}
   mommoBusy=false;const s2=$('#mommo-send');if(s2){s2.disabled=false;s2.textContent='Ask';}
 }
