@@ -245,7 +245,7 @@ async function askMommo(){
   const payload={question:mask(q),context:{lookup:look,...safeContext()},history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text)}))};
   let answer='',via='';const t0=Date.now();
   try{
-    let attempt=0;
+    let attempt=0,lost=0;
     while(true){
       let data;
       try{
@@ -254,6 +254,11 @@ async function askMommo(){
       }catch(netErr){data={error:'network: '+netErr.message};}
       if(data.answer){answer=cleanMommoText(data.answer);via=mommoVia(data.model,Date.now()-t0);break;}
       const err=data.error||'';
+      // The reply got lost on the way, often because the phone paused the app. Wait until he is back, then ask once more.
+      if(/^network/.test(err)&&lost<2){
+        lost++;if(typing)typing.textContent='Lost the connection, asking again…';
+        while(document.hidden)await _sleep(400);await _sleep(1200);continue;
+      }
       // Auto-retry transient rate-limit / overload errors (up to 2 times)
       if(_isTransient(err)&&attempt<2){
         attempt++;
@@ -266,6 +271,7 @@ async function askMommo(){
       // Give up — friendly message
       const own=lookupAnswer(q,look);
       if(own){answer=own;via='Worked out by the app, the AI was busy';}
+      else if(/^network/.test(err))answer='⚠️ The connection dropped before my answer arrived. Keep the app open and ask again.';
       else if(_isTransient(err)) answer='😮‍💨 Mommo is rate-limited on the free tier right now. Wait ~30–60s and ask again.';
       else answer=cleanMommoText(err||'Hmm, no response. Check the ask-mommo edge function.');
       break;

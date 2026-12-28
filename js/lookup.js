@@ -83,6 +83,9 @@ function buildLookup(q,before){
 // A plain answer from the same numbers, for when the AI is busy
 function lookupAnswer(q,k){
   const x=k.expenses,s=q.toLowerCase(),d=r=>r?fmt(r.amount)+' on '+mask(r.what).replace(/^A commitment/,'a commitment')+' ('+qlDay(r.date)+')':'';if(!/spen|expens|cost|paid|pay|buy|bought|money|highest|biggest|repeat|repetit/.test(s))return'';if(!x.count)return'You logged no expenses in '+k.period.name+'.';
+  const kd=Object.entries(k.spendingByKindOfDay||{}).sort((a,b)=>b[1].averagePerLoggedDay-a[1].averagePerLoggedDay),asked=kd.filter(([n])=>n==='office days'&&/office|wfo/.test(s)||n==='work from home days'&&/home|wfh/.test(s)||n==='weekends'&&/weekend/.test(s)||n==='leave days'&&/leave/.test(s)||n==='holidays'&&/holiday/.test(s)),K=asked.length>1?asked:kd;
+  if(K.length>1)return'In '+k.period.name+' '+K[0][0]+' cost you more. '+K.slice(0,3).map(([n,v])=>capF(n)+': '+fmt(v.averagePerLoggedDay)+' a day over '+v.daysWithSpendingLogged+' logged day'+(v.daysWithSpendingLogged===1?'':'s')+', mostly '+mask(catName(Object.keys(v.topCategories)[0]))).join('. ')+'.';
+  if(/compar|pattern|\bwhy\b|\bplan\b|limit|should|suggest|advice|advise|notice|budget|how am i|reason/.test(s))return'';   // these need the AI, a word count would mislead
   const w=k.wordsFound[0];
   if(/repeat|repetit|often|frequent|common/.test(s)&&x.mostRepeated[0])return'In '+k.period.name+' you logged '+x.mostRepeated.slice(0,3).map(r=>mask(r.what)+' '+r.times+' times ('+fmt(r.total)+')').join(', ')+'.';
   if(/high|big|larg|most|max|top/.test(s))return'Your biggest expense in '+k.period.name+' was '+d(x.biggestExpense)+'.'+(x.biggestWithoutCommitments&&x.biggestWithoutCommitments.amount!==x.biggestExpense.amount?' Apart from commitments, it was '+d(x.biggestWithoutCommitments)+'.':'');
