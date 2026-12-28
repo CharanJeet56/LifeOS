@@ -16,8 +16,9 @@ async function signedIn(req: Request): Promise<boolean> {
   return r.ok;
 }
 
-// Newest free model first. If it is slow, the next one joins the race and the first good answer wins.
-// A model that fails or stalls rests for ten minutes.
+// Best free model first, with a fast Lite model starting three seconds later as a safety net.
+// A Lite answer is held until the ten second mark in case a better one arrives, so a chat never waits on a busy model.
+// A model that fails or misses the mark rests for ten minutes.
 const MODELS = ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
 const KEY = Deno.env.get("GEMINI_API_KEY") || "";
 const resting: Record<string, number> = {};
@@ -36,30 +37,41 @@ async function callModel(model: string, system: string, contents: any[], cfg: Re
   }
   throw new Error("Request refused");
 }
-function gemini(system: string, contents: any[], cfg: Record<string, unknown>, patience = 6000): Promise<{ text: string; model: string; tried: string[] }> {
+type Reply = { text: string; model: string; tried: string[] };
+function gemini(system: string, contents: any[], cfg: Record<string, unknown>, hedge = 3000, hold = 10000): Promise<Reply> {
   const awake = MODELS.filter((m) => !(resting[m] > Date.now())), list = awake.length ? awake : MODELS, ctl = new AbortController(), t0 = Date.now(), tried: string[] = [];
   return new Promise((ok, no) => {
-    let next = 0, open = 0, done = false, timer = 0, last = "No model answered";
-    const stop = setTimeout(() => { if (!done) { done = true; ctl.abort(); no(new Error("temporarily unavailable: " + last)); } }, 100000);
-    const start = () => {
-      clearTimeout(timer);
-      if (done || next >= list.length) return;
-      const model = list[next++]; open++;
-      timer = setTimeout(() => { resting[model] = Date.now() + 6e5; start(); }, patience);
-      callModel(model, system, contents, cfg, ctl.signal).then((text) => {
+    const running = new Set<number>(), used = new Set<number>(), timers: number[] = [];
+    let best: { rank: number; text: string } | null = null, done = false, late = false, last = "No model answered";
+    const secs = () => Math.round((Date.now() - t0) / 1000);
+    const rest = (i: number, why: string) => { resting[list[i]] = Date.now() + 6e5; tried.push(`${list[i]} after ${secs()}s: ${why.slice(0, 120)}`); console.warn(tried[tried.length - 1]); };
+    const close = () => { done = true; timers.forEach(clearTimeout); ctl.abort(); };
+    const give = () => { close(); const model = list[best!.rank]; delete resting[model]; console.log(`${model} answered after ${secs()}s`); ok({ text: best!.text, model, tried }); };
+    const check = () => { if (!done && best && (late || ![...running].some((i) => i < best!.rank))) give(); };
+    const next = () => list.findIndex((_, i) => !used.has(i)), lite = () => list.findIndex((m, i) => m.includes("lite") && !used.has(i));
+    const start = (i: number) => {
+      if (done || i < 0 || used.has(i)) return;
+      used.add(i); running.add(i);
+      callModel(list[i], system, contents, cfg, ctl.signal).then((text) => {
         if (done) return;
-        done = true; clearTimeout(timer); clearTimeout(stop); delete resting[model]; ctl.abort();
-        ok({ text, model, tried });
+        running.delete(i); if (!best || i < best.rank) best = { rank: i, text };
+        check();
       }).catch((e) => {
-        open--;
         if (done) return;
-        last = String((e as Error).message || e); resting[model] = Date.now() + 6e5;
-        tried.push(`${model} after ${Math.round((Date.now() - t0) / 1000)}s: ${last.slice(0, 120)}`); console.warn(tried[tried.length - 1]);
-        if (next < list.length) start();
-        else if (!open) { done = true; clearTimeout(stop); no(new Error(last)); }
+        running.delete(i); last = String((e as Error).message || e); rest(i, last);
+        if (!best) { const l = list[i].includes("lite") ? lite() : -1; start(l < 0 ? next() : l); }
+        if (best) check(); else if (!running.size) { close(); no(new Error(last)); }
       });
     };
-    start();
+    start(0);
+    timers.push(setTimeout(() => { if (!best) start(lite()); }, hedge));
+    const mark = () => {
+      if (done) return;
+      if (!late) { late = true; [...running].filter((i) => !list[i].includes("lite")).forEach((i) => rest(i, "too slow")); }
+      if (best) return check();
+      start(next()); timers.push(setTimeout(mark, 4000));
+    };
+    timers.push(setTimeout(mark, hold), setTimeout(() => { if (!done) { close(); no(new Error("temporarily unavailable: " + last)); } }, 60000));
   });
 }
 
@@ -69,6 +81,7 @@ RULES
 - Money is in Indian Rupees (₹).
 - Ground every answer in the DATA SNAPSHOT and quote real numbers from it. If something is missing, say so. Never invent data.
 - Look for links across his data (work days, spending, study, habits, sleep, goals) and give the insight he would not spot himself.
+- For spending limits use lookup.budgetNow: start with everydaySpending and say commitments separately, mention spentThisWeek, and give suggestedDailyLimit with its reason. Never make up a limit.
 - Give one clear next step when advice is asked for. Do the arithmetic properly.
 - 2 to 6 sentences unless he asks for a plan or a breakdown. If a message asks for an exact format, follow that format and nothing else.
 - Loans and lenders are private. The data calls them "a commitment". Use that word, never guess a lender's name, and bring them up only when he asks about money owed.

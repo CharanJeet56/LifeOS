@@ -60,6 +60,13 @@ function lkDayTypes(a,b,l){
   return Object.fromEntries(Object.entries(o).filter(([,x])=>x.rows.length).map(([k,x])=>{const s=x.rows.slice().sort((p,q)=>q.amount-p.amount),m=s.length?s[Math.floor(s.length/2)].amount:0,cat=lkBy(x.rows,e=>e.cat),sum=total(x.rows);
     return[N[k],{days:x.days,daysWithSpendingLogged:x.logged,total:Math.round(sum),averagePerLoggedDay:Math.round(sum/x.logged),averageWithoutTheBiggestExpense:Math.round((sum-s[0].amount)/x.logged),expensesPerLoggedDay:+(x.rows.length/x.logged).toFixed(1),typicalExpense:Math.round(m),biggest:lkRow(s[0]),topCategories:Object.fromEntries(Object.entries(cat).slice(0,6)),mostRepeated:lkRepeats(x.rows).slice(0,5)}];}));
 }
+// Where the month stands, worked out here so the AI never guesses a limit
+function lkBudget(){
+  const t=today(),S=safeToSpend(),mo=DB.expenses.filter(e=>e.date&&e.date.startsWith(t.slice(0,7))&&e.date<=t&&!e.fund),loan=total(mo.filter(lkLoan)),wk=mo.filter(e=>!lkLoan(e)&&e.date>=lgMonday()),every=total(mo)-loan,own=DB.settings.dailyBudget||0,room=Math.floor(S.remain/S.left);
+  return{monthlyBudget:S.budget,spentThisMonth:Math.round(S.spent),commitmentsInThat:Math.round(loan),everydaySpending:Math.round(every),everydayAgainstBudget:every>S.budget?'over by '+Math.round(every-S.budget):'under by '+Math.round(S.budget-every),billsStillToCome:Math.round(S.bills),daysLeftWithToday:S.left,
+    spentToday:Math.round(total(wk.filter(e=>e.date===t))),spentThisWeek:Math.round(total(wk)),weekStarted:lgMonday(),biggestThisWeek:lkRow(wk.slice().sort((a,b)=>b.amount-a.amount)[0]),accountBalance:Math.round(DB.settings.balance||0),
+    suggestedDailyLimit:room>0?room:own||null,reason:room>0?'what is left of the budget, shared over the days left':'the budget is already used up, so nothing is left to share. '+(own?'This is the daily limit he set himself, to stop the gap growing':'He should buy only what he needs')};
+}
 function buildLookup(q,before){
   let r=lkRange(q),assumed=false;for(let i=before.length-1;!r&&i>=0&&i>=before.length-4;i--)if(before[i].role==='user')r=lkRange(before[i].text);
   if(!r){assumed=true;r={from:dayAt(ymAdd(ymNow(),-4)+'-01',Math.min(+today().slice(8),28)-1),to:today(),name:'the last 4 months'};}
@@ -73,6 +80,7 @@ function buildLookup(q,before){
     period:{name:r.name,from:r.from,to:r.to,...(assumed?{assumed:'no period was named, so say which one you used if it matters'}:{})},
     expenses:{count:l.length,total:Math.round(total(l)),withoutCommitments:Math.round(total(own)),biggestExpense:lkRow(big[0]),biggestWithoutCommitments:lkRow(own[0]),top10:big.slice(0,10).map(lkRow),smallest:lkRow(big[big.length-1]),mostRepeated:lkRepeats(l.filter(e=>!lkLoan(e))).slice(0,12),byCategory:lkBy(l,e=>e.cat),byTag:lkBy(l,e=>e.tag),highestDay:top?{date:top[0],total:Math.round(top[1])}:null,averagePerDay:Math.round(total(l)/Math.max(1,daysBetween(r.from,r.to)+1)),
       rows:l.length<=160?l.map(e=>[e.date,e.amount,e.cat,lkName(e)].join('|')):undefined},
+    budgetNow:lkBudget(),
     income:{total:Math.round(total(inc)),biggest:inc.slice().sort((a,b)=>b.amount-a.amount).slice(0,5).map(i=>({date:i.date,amount:i.amount,type:i.type,what:i.desc||i.source||''}))},
     study:{hours:+total(DB.studyLog.filter(s=>inR(s.date)),s=>s.hrs).toFixed(1)},tasksFinished:DB.tasks.filter(x=>x.done&&inR(x.doneDate)).length,officeDays:Object.entries(DB.corpAttendance||{}).filter(([d,v])=>inR(d)&&(v.type||v)==='wfo').length,
     ...(dayQ?{spendingByKindOfDay:lkDayTypes(r.from,r.to,l)}:{}),
