@@ -19,7 +19,9 @@ LifeOS is a single-page web app that brings expenses, office hours, tasks, study
 | **Study and tasks** | Give it a goal in one sentence and it writes a dated task plan. Quests, points and ranks are fully editable. |
 | **Autopilot** | Recurring bills, income and tasks add themselves, without duplicates. |
 | **Mommo, the AI coach** | Answers from a snapshot of your own data and links patterns across spending, work, study and habits. |
-| **Mommo, the agent** | Tell it what to do in one line. It suggests steps from a fixed list, the app checks each one, and nothing runs until you approve it on a card. Every step can be undone. |
+| **Mommo, the agent** | Tell it what to do in one line. It suggests steps from a fixed list, the app checks each one, and nothing runs until you approve it on a card. Plain lists like "tea 30, studied 2h" are understood without AI. Every step can be undone. |
+| **Mommo's desk** | One-tap answers for things the app noticed, such as a blank work day or a limit that no longer fits the month. Once a day the AI prepares a short plan. Missions track a weekly or monthly target, review it, and suggest the next one. |
+| **Safe on many devices** | Each device keeps the last shared copy. If two devices change something, the changes are merged entry by entry. The app opens from its own copy, so it also works offline. |
 | **LifeGram** | A small fictional nation of AI characters. Scheduled elections, a president who steps down a week before voting, manifestos you can track, self-tax laws built from AND, OR and NOT rules, tried against the last 30 days before you sign, a courtroom for broken promises, a monthly Budget Day built from real spending, and protests when tax money sits unused. |
 | **Live deck** | A swipeable card on the dashboard that moves by itself: today's limit, live headlines for Hyderabad, politics, cricket and the world, and facts counted from your own history. |
 | **Wrapped** | Your week, month or year as an animated story. Any slide saves as a picture with amounts hidden. |
@@ -83,14 +85,18 @@ js/
   wrapped.js                Week, month and year stories, drawn on Canvas
   lookup.js                 Reads a question, searches the full history, does the maths
   agent.js                  The steps the AI may suggest: checks, approval card, undo
+  desk.js                   Things noticed, the morning plan, missions, trusted jobs
   mommo.js, lifegram.js     AI coach and AI social feed
   nation.js                 Elections, governments, laws and the tax purse
   house.js                  Court, Budget Day and protests
   people.js                 Citizens, their stories and the real numbers they watch
   scene.js                  Canvas scene and dashboard stories
 supabase/
-  functions/                ask-mommo, ask-lifegram, send-report
+  functions/                ask-mommo, ask-lifegram, news, send-report
   sql/lock_to_owner.sql     Row-level security policy
+  sql/cron_key.sql          Secret key, so only your own scheduled jobs can send reports
+sw.js                       Fast start and offline use
+vendor/                     Chart.js and supabase-js, served from the same site
 ```
 
 ## Run your own copy
@@ -111,10 +117,11 @@ supabase/
 
    ```bash
    supabase secrets set GEMINI_API_KEY=... GMAIL_USER=... GMAIL_APP_PASSWORD=...
-   supabase functions deploy ask-mommo ask-lifegram send-report
+   supabase functions deploy ask-mommo ask-lifegram send-report news
    ```
 
-5. Serve the folder with any static server:
+5. For automatic email reports, run `supabase/sql/cron_key.sql`, then create the cron jobs with that header.
+6. Serve the folder with any static server:
 
    ```bash
    npx serve .

@@ -89,7 +89,7 @@ function openDebtTracker(id){
 // ── Payoff plan: month by month, freed-up money rolls to the next ──
 let planOrder='small';
 function payoffPlan(extra,order){
-  const l=DB.debts.filter(d=>!debtDone(d)).map(d=>({d,left:debtLeft(d),emi:d.emi||0,rate:d.rate||0}));
+  const l=DB.debts.filter(d=>debtLeft(d)>0).map(d=>({d,left:debtLeft(d),emi:d.emi||0,rate:d.rate||0}));
   const cmp={small:(a,b)=>a.left-b.left,rate:(a,b)=>b.rate-a.rate||a.left-b.left,big:(a,b)=>b.left-a.left}[order];l.sort(cmp);
   const budget=total(l,x=>x.emi)+extra;let m=0;
   if(budget<=0)return null;

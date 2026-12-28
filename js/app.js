@@ -215,6 +215,7 @@ async function boot(){
   initQuickLog();
   booted=true;
   if(quick){const was=localStorage.getItem(BASE_AT);await loadDB();runAutopilot();if(was!==localStorage.getItem(BASE_AT))afterSync();initLifeGram();}
+  deskStart();
   if(supa)supa.auth.getSession().then(({data})=>{if(data.session){$('#acct-email').textContent='Signed in as '+data.session.user.email;$('#pw-user').value=data.session.user.email;}});
   if(supa)supa.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&!leaving)location.reload();});
 }

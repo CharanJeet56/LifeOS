@@ -2,12 +2,12 @@
 // DASHBOARD — next moves, rank, quests, the year at a glance
 // ═══════════════════════════════════════════════════════════════
 const RANKS=[[0,'Commoner'],[400,'Squire'],[1200,'Knight'],[2600,'Baron'],[4800,'Viscount'],[8000,'Count'],[12500,'Duke'],[19000,'Prince'],[28000,'King'],[42000,'Emperor']];
-const DASH=[['stage','The court and headlines',8],['hero','Money, facts and news',4],['pulse','This week in numbers',12],['quests','Rank and quests',4],['house','LifeGram debate',4],['tasks','Today’s tasks',4],['moves','Your next moves',12],['score','Life Health Score',8],['insights','Smart insights',4],['upcoming','Coming up',4],['mommo','Mommo’s take',4],['habits','Habits this week',4],['stats','Quick numbers',12],['tapestry','Your year',12],['memory','On this day',12],['carousel','Stats carousel',12],['wrapped','Wrapped',12]];
-function dashCfg(){const d=DB.settings.dash||(DB.settings.dash={});if(d.v!==2){d.v=2;d.order=[];d.off=[...new Set([...(d.off||[]),'carousel','stats'])];}d.order=(d.order||[]).filter(k=>DASH.some(x=>x[0]===k));DASH.forEach(x=>{if(!d.order.includes(x[0]))d.order.push(x[0]);});return d;}
+const DASH=[['stage','The court and headlines',8],['hero','Money, facts and news',4],['desk','Mommo’s desk and missions',12],['pulse','This week in numbers',12],['quests','Rank and quests',4],['house','LifeGram debate',4],['tasks','Today’s tasks',4],['moves','Your next moves',12],['score','Life Health Score',8],['insights','Smart insights',4],['upcoming','Coming up',4],['mommo','Mommo’s take',4],['habits','Habits this week',4],['stats','Quick numbers',12],['tapestry','Your year',12],['memory','On this day',12],['carousel','Stats carousel',12],['wrapped','Wrapped',12]];
+function dashCfg(){const d=DB.settings.dash||(DB.settings.dash={});if(d.v!==2){d.v=2;d.order=[];d.off=[...new Set([...(d.off||[]),'carousel','stats'])];}d.order=(d.order||[]).filter(k=>DASH.some(x=>x[0]===k));DASH.forEach((x,i)=>{if(!d.order.includes(x[0]))d.order.splice(i?d.order.indexOf(DASH[i-1][0])+1:0,0,x[0]);});return d;}
 function buildDash(){
   const pg=$('#page-dashboard'),g=document.createElement('div');g.id='dash';const put=(k,el,cls='card')=>{if(typeof el==='string'){const d=document.createElement('section');d.className=cls;d.innerHTML=el;el=d;}el.dataset.dash=k;el.style.setProperty('--w',DASH.find(x=>x[0]===k)[2]);el.classList.remove('mb14','mt14');g.appendChild(el);};
   const head=(t,b='')=>`<div class="dash-head"><h2>${t}</h2>${b}</div>`,tl=$('#d-tasks-list').closest('.card'),ins=$('#d-insights').closest('.card'),hb=$('#d-habits-row').closest('.card'),stats=$('#d-spent').closest('.grid4');
-  const sg=document.createElement('section');mountStage(sg);put('stage',sg,'');put('hero',mountDeck($('#page-dashboard .ql-hero')),'');put('pulse','<div id="pulse"></div>','pulse-wrap');
+  const sg=document.createElement('section');mountStage(sg);put('stage',sg,'');put('hero',mountDeck($('#page-dashboard .ql-hero')),'');put('desk','<div id="desk"></div>');put('pulse','<div id="pulse"></div>','pulse-wrap');
   put('moves','<div id="moves"></div>','moves-wrap');
   put('score',$('#health-score-card'));
   put('quests','<div id="rank"></div><div id="quests"></div><button class="link" onclick="goQuests()">Edit quests and points</button>');
@@ -56,7 +56,7 @@ function nextMoves(){
   const due=upcoming(3).find(u=>u.kind==='bill');if(due)add(90,'calendar-check',due.what,(due.date===t?'Today':'By '+qlDay(due.date))+(due.amt?', '+fmt(due.amt):''),'Open',`navigate('${due.go}')`);
   if(wd&&!DB.corpAttendance[t]&&!DB.shift&&h>=7&&h<20)add(85,'building-2','Start your work day','Your hours count from the first tap','Office','shiftStart(\'wfo\');renderDashboard()');
   const r=routineFor(t),d=workDay(t),left=r.filter(x=>!routineDone(x,d.v[x.id])).length;if(wd&&r.length&&left&&h>=11&&(DB.shift||DB.corpAttendance[t]))add(75,'list-checks',left+' routine item'+(left>1?'s':'')+' left','Tick them and your update writes itself','Open routine',"navigate('corporate')");
-  const gaps=qlGapDays();if(gaps.length)add(gaps.length>2?80:55,'wallet','Fill in '+gaps.length+' day'+(gaps.length>1?'s':'')+' of spending',gaps.slice(0,3).map(qlDay).join(', '),'Fill in',`openQuickLog('','${gaps[0]}')`);
+  const gaps=qlGapDays();if(gaps.length&&(!$('#desk')||(DB.settings.dash.off||[]).includes('desk')))add(gaps.length>2?80:55,'wallet','Fill in '+gaps.length+' day'+(gaps.length>1?'s':'')+' of spending',gaps.slice(0,3).map(qlDay).join(', '),'Fill in',`openQuickLog('','${gaps[0]}')`);
   if(!DB.expenses.some(e=>e.date===t&&!e.auto)&&h>=18)add(72,'wallet','What did you spend today?','Ten seconds, one line','Log it','openQuickLog()');
   const wk=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);if(wk<15)add(h>=17?65:45,'graduation-cap',wk?(15-wk).toFixed(1)+' study hours to go this week':'Begin this week’s study','One hour today is worth 20 XP','Log study',"navigate('skills')");
   const hb=DB.habits.filter(x=>!(x.log||[]).includes(t));if(hb.length)add(h>=20?68:40,'target',hb[0].name,hb.length>1?'and '+(hb.length-1)+' more habit'+(hb.length>2?'s':''):'Last habit for today','Done',`toggleHabitToday('${hb[0].id}')`);
@@ -74,7 +74,7 @@ function renderRoyalDash(){
   $$('#moves [data-go]').forEach((b,i)=>b.onclick=()=>{const j=mv[i].go;new Function(j)();});
   const p=s.next?(s.xp-s.from)/(s.next[0]-s.from)*100:100;
   $('#rank').innerHTML=`<div class="rank"><div class="crest">${ico('crown')}<i>${s.i+1}</i></div><div><h2>${s.rank}</h2><p>${s.next?(s.next[0]-s.xp).toLocaleString('en-IN')+' XP to '+s.next[1]:'The highest rank'}</p></div><div class="flame">${ico('flame')}<b>${s.streak}</b></div></div>${bar(p)}`;
-  $('#quests').innerHTML=questRows();questCheer(s);renderStage();renderDeck();renderPulse();renderWrCard();
+  $('#quests').innerHTML=questRows();questCheer(s);renderStage();renderDeck();renderDesk();renderPulse();renderWrCard();
   const up=upcoming(10);$('#d-up').innerHTML=up.length?up.slice(0,5).map(upRow).join(''):'<p class="text-dim">Nothing in the next 10 days.</p>';
   renderHouseCard();
   // The year, one stitch per day
@@ -101,7 +101,7 @@ function parseDo(s){
   if((m=s.match(/^(?:study|studied)\s+(.+?)\s+([\d.]+)\s*(h|hr|hrs|hours?|m|min|mins|minutes)$/i))||(m=s.match(/^(?:study|studied)\s+([\d.]+)\s*(h|hr|hrs|hours?|m|min|mins|minutes)\s+(.+)$/i)&&(()=>{const k=s.match(/^(?:study|studied)\s+([\d.]+)\s*(h|hr|hrs|hours?|m|min|mins|minutes)\s+(.+)$/i);return[0,k[3],k[1],k[2]];})())){const h=/^m/i.test(m[3])?num(m[2])/60:num(m[2]),tp=(DB.skills.find(k=>k.name.toLowerCase()===m[1].toLowerCase())||{name:qlClean(m[1])}).name;if(h>0&&h<=16)return['Log '+(Math.round(h*10)/10)+'h of '+tp,()=>DB.studyLog.push({id:uid(),date:today(),hrs:Math.round(h*100)/100,topic:tp})];}
   if((m=s.match(/^water\s*(\d+)?/i))){const n=+(m[1]||1);return['Add '+n+' glass'+(n>1?'es':'')+' of water',()=>{DB.gym.water[today()]=(DB.gym.water[today()]||0)+n;}];}
   if((m=s.match(/^weight\s+([\d.]+)/i)))return['Log weight '+m[1]+' kg',()=>{DB.gym.weights=DB.gym.weights.filter(w=>w.date!==today());DB.gym.weights.push({id:uid(),date:today(),kg:num(m[1])});}];
-  if((m=s.match(/^(?:earned|got|received|income)\s+(\d[\d,]*)\s*(?:from|for)?\s*(.*)/i)))return['Add income '+fmt(qlNum(m[1]))+(m[2]?' from '+m[2]:''),()=>DB.income.push({id:uid(),date:today(),type:/salary/i.test(m[2])?'salary':'freelance',amount:qlNum(m[1]),note:qlClean(m[2])})];
+  if((m=s.match(/^(?:earned|got|received|income)\s+(\d[\d,]*)\s*(?:from|for)?\s*(.*)/i)))return['Add income '+fmt(qlNum(m[1]))+(m[2]?' from '+m[2]:''),()=>DB.income.push(moneyIn({id:uid(),date:today(),type:/salary/i.test(m[2])?'salary':'freelance',amount:qlNum(m[1]),note:qlClean(m[2])}))];
   if((m=s.match(/^(?:note|post|journal)\s+(.+)/i)))return['Post to LifeFeed: '+m[1].slice(0,60),()=>DB.posts.unshift({id:uid(),text:m[1].slice(0,1000),tag:'',ts:Date.now(),date:today(),likes:0,replies:[]})];
   if((m=s.match(/^(?:work|worked on|log)\s+(.+)/i)))return['Work log: '+m[1].slice(0,60),()=>DB.corpLogs.push({id:uid(),date:today(),text:m[1],by:'Me',priority:'medium',status:'completed'})];
   if((m=s.match(/^(?:ask|mommo)\s+(.+)/i)))return['Ask Mommo: '+m[1].slice(0,60),()=>{navigate('mommo');$('#mommo-input').value=m[1];askMommo();}];
