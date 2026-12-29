@@ -63,7 +63,7 @@ flowchart LR
 
 **The app counts, the AI talks.** Language models are poor at counting. When you ask about a month or an item, the app reads the period from the question, searches every record on the device and sends finished answers with it.
 
-**Private by design.** Row-level security limits the data to one signed-in owner. API keys stay on the server. Sensitive names are masked before anything is sent to the AI or by email.
+**Private by design.** Row-level security limits the data to one signed-in owner. API keys stay on the server. Loan and lender names are hidden on the dashboard, where other people may see the screen.
 
 **A real app on iPhone.** Installed web apps on iOS report the wrong height and slide the page around when the keyboard opens. LifeOS measures the screen, keeps the tab bar anchored, and moves each field above the keyboard before iOS has to.
 
