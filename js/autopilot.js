@@ -25,12 +25,12 @@ function runAutopilot(){
 function upcoming(n=14){
   const t=today(),end=dayAt(t,n),o=[],add=(date,what,amt,kind,go)=>{if(date&&date>=t&&date<=end)o.push({date,what,amt,kind,go});},ym=ymNow();
   [ym,ymAdd(ym,1)].forEach(m=>{
-    (DB.bills||[]).forEach(b=>{if(!b.off&&b.last<m)add(billDue(m,b.day),mask(b.desc),b.amount,'bill','autopilot');});
+    (DB.bills||[]).forEach(b=>{if(!b.off&&b.last<m)add(billDue(m,b.day),b.desc,b.amount,'bill','autopilot');});
     (DB.autoIncome||[]).forEach(b=>{if(!b.off&&b.last<m)add(billDue(m,b.day),b.desc,b.amount,'in','autopilot');});
     DB.familySupport.forEach(f=>{if(f.day&&!(f.lastPaid||'').startsWith(m))add(billDue(m,f.day),'Support for '+f.name,f.amount,'bill','goals');});
   });
-  DB.debts.forEach(d=>add(debtNextDue(d),privacy().mask?'A commitment is due':d.label,Math.min(d.emi||0,debtLeft(d)),'bill','invincibles'));
-  DB.tasks.filter(x=>!x.done&&x.due).forEach(x=>add(x.due,mask(x.title),0,'task','tasks'));
+  DB.debts.forEach(d=>add(debtNextDue(d),d.label,Math.min(d.emi||0,debtLeft(d)),'bill','invincibles'));
+  DB.tasks.filter(x=>!x.done&&x.due).forEach(x=>add(x.due,x.title,0,'task','tasks'));
   DB.students.filter(s=>!s.paid&&s.due).forEach(s=>add(s.due,'Fee from '+s.name,s.fee,'in','income'));
   DB.goals.filter(g=>g.saved<g.target).forEach(g=>add(g.date,g.name+' target date',g.target-g.saved,'goal','goals'));
   DB.skills.filter(s=>s.comp<s.total&&s.deadline).forEach(s=>add(s.deadline,'Finish '+s.name,0,'goal','skills'));
@@ -70,7 +70,7 @@ function renderAutopilot(){
   const m=total((DB.bills||[]).filter(b=>!b.off))+total(DB.debts.filter(d=>!debtDone(d)),d=>d.emi),inc=total((DB.autoIncome||[]).filter(b=>!b.off));
   $('#ap-sum').innerHTML=[['Fixed costs a month',fmt(m)],['Automatic income',fmt(inc)],['Left after fixed costs',inc?fmt(inc-m):'Add your income'],['Things running',(DB.bills||[]).concat(DB.autoIncome||[],DB.autoTasks||[],DB.rules||[]).filter(x=>!x.off).length+DB.debts.filter(d=>d.autoPay&&!debtDone(d)).length]].map(x=>`<div class="tile"><span>${x[0]}</span><b class="money">${x[1]}</b></div>`).join('');
   const up=upcoming(30);$('#ap-next').innerHTML=up.length?up.slice(0,14).map(upRow).join(''):'<p class="text-dim">Nothing due in the next 30 days.</p>';
-  $('#ap-hist').innerHTML=(DB.autoHist||[]).length?DB.autoHist.slice(0,10).map(h=>`<div class="bill-row"><div style="flex:1">${E(mask(h.x))}</div><span class="text-dim text-sm">${lfTimeAgo(h.t)}</span></div>`).join(''):'<p class="text-dim">What Autopilot does shows up here.</p>';
+  $('#ap-hist').innerHTML=(DB.autoHist||[]).length?DB.autoHist.slice(0,10).map(h=>`<div class="bill-row"><div style="flex:1">${E(h.x)}</div><span class="text-dim text-sm">${lfTimeAgo(h.t)}</span></div>`).join(''):'<p class="text-dim">What Autopilot does shows up here.</p>';
 }
 const upRow=u=>`<button class="up-row k-${u.kind}" onclick="navigate('${u.go}')"><span>${u.date===today()?'Today':u.date===dayAt(today(),1)?'Tomorrow':qlDay(u.date).replace(/^(\w+), /,'$1 ')}</span><b>${E(u.what)}</b>${u.amt?`<em class="money">${u.kind==='in'?'+':''}${fmt(u.amt)}</em>`:''}</button>`;
 

@@ -248,8 +248,8 @@ async function askMommo(){
   }
   mommoBusy=true;const sb=$('#mommo-send');if(sb){sb.disabled=true;sb.textContent='…';}
   const typing=appendMommo('mommo','💭 thinking…'),t0=Date.now();
-  const look=JSON.parse(mask(JSON.stringify(buildLookup(q,prior))));
-  const payload={question:mask(q)+AG_HOW,context:agSlim({lookup:look,canChange:JSON.parse(mask(JSON.stringify(agContext()))),...safeContext()},q),history:prior.slice(-8).map(m=>({role:m.role,text:mask(m.text+agMemory(m))})),wait:mommoWait()};
+  const look=buildLookup(q,prior);
+  const payload={question:q+AG_HOW,context:agSlim({lookup:look,canChange:agContext(),...buildMommoContext()},q),history:prior.slice(-8).map(m=>({role:m.role,text:m.text+agMemory(m)})),wait:mommoWait()};
   const tick=setInterval(()=>{const n=Math.round((Date.now()-t0)/1000);if(typing&&/^💭/.test(typing.textContent)&&n>2)typing.textContent='💭 thinking… '+n+'s'+(n>10?', waiting for the best model':'');},1000);
   let answer='',via='',act=null;
   try{

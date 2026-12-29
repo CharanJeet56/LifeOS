@@ -34,9 +34,9 @@ function lgAdd(l){DB.lifegram.posts=[...l,...(DB.lifegram.posts||[])].slice(0,15
 
 // ── What happened in your life since the last session ──────────
 function lgDetectEvents(){
-  const seen=new Set(DB.lifegram.seenEventKeys||[]),o=[],add=(key,summary,type,sentiment)=>{if(!seen.has(key))o.push({key,summary:mask(summary),type,sentiment});},t=today(),c10=ymdLocal(daysAgo(10)),b=getDailyBudget()||300,wk=lgIsoWeek(new Date()),dw=new Date().getDay();
+  const seen=new Set(DB.lifegram.seenEventKeys||[]),o=[],add=(key,summary,type,sentiment)=>{if(!seen.has(key))o.push({key,summary:plain(summary),type,sentiment});},t=today(),c10=ymdLocal(daysAgo(10)),b=getDailyBudget()||300,wk=lgIsoWeek(new Date()),dw=new Date().getDay();
   DB.expenses.filter(e=>e.date>=c10&&!isPrivate(e.desc)&&e.cat!=='EMI').forEach(e=>{if(e.tag==='Waste'&&e.amount>=b*.7)add('exp:'+e.id,'Spent '+fmt(e.amount)+' on '+(e.desc||e.cat)+', marked as waste','controversial','bad');else if(e.amount>2*b)add('exp:'+e.id,'Big spend of '+fmt(e.amount)+' on '+(e.desc||e.cat),'gossip','neutral');});
-  DB.debts.forEach(d=>{if(d.total)[25,50,75,100].forEach(x=>{if(d.paid/d.total*100>=x)add('debt:'+d.id+':'+x,x===100?'Fully cleared one of his commitments':'A commitment is now '+x+'% cleared','milestone','good');});});
+  DB.debts.forEach(d=>{if(d.total)[25,50,75,100].forEach(x=>{if(d.paid/d.total*100>=x)add('debt:'+d.id+':'+x,x===100?'Fully cleared '+d.label:d.label+' is now '+x+'% cleared','milestone','good');});});
   DB.income.filter(i=>i.date>=c10).forEach(i=>add('inc:'+i.id,'Money came in: '+fmt(i.amount)+' ('+i.type+')','milestone','good'));
   const h=total(DB.studyLog.filter(s=>s.date>=lgMonday()),s=>s.hrs);if(h>=15)add('study:'+wk+':hit','Hit the 15 hour study goal with '+h.toFixed(1)+' hours','milestone','good');else if(dw===0)add('study:'+wk+':miss','Only '+h.toFixed(1)+' of 15 study hours this week','controversial','bad');
   DB.habits.forEach(x=>{const s=calcStreak(x.log);[7,14,21].forEach(n=>{if(s>=n)add('hab:'+x.id+':'+n+':'+ymNow(),x.name+' streak reached '+n+' days','milestone','good');});});
@@ -55,7 +55,7 @@ const lgHasNewEvents=()=>lgDetectEvents().length>0;
 // ── Talking to the server ──────────────────────────────────────
 async function lgCall(p){
   const w=lgWorld(),pm=lgPM();
-  const body={...p,world:{name:w.name,heat:w.heat,topics:w.topics,leader:pm?pm.name+' of '+lgParty(pm.party).name:'none',laws:w.laws.filter(l=>lawLive(l)&&!l.off).map(lawText).slice(0,8),nation:nationBrief(),parties:w.parties.map(x=>({id:x.id,name:x.name,motto:x.motto,stance:x.stance,popularity:w.pop[x.id]}))},roster:lgActive().map(m=>({id:m.id,name:m.name,party:m.party,role:m.role,persona:m.persona,wants:m.wants,saysOften:m.quote,rival:(relOf(m).rival||{}).name,desk:(d=>d?d.name+': '+d.text+(d.ok?' (fine)':' (needs him)'):undefined)(deskOf(m))})),context:safeContext()};
+  const body={...p,world:{name:w.name,heat:w.heat,topics:w.topics,leader:pm?pm.name+' of '+lgParty(pm.party).name:'none',laws:w.laws.filter(l=>lawLive(l)&&!l.off).map(lawText).slice(0,8),nation:nationBrief(),parties:w.parties.map(x=>({id:x.id,name:x.name,motto:x.motto,stance:x.stance,popularity:w.pop[x.id]}))},roster:lgActive().map(m=>({id:m.id,name:m.name,party:m.party,role:m.role,persona:m.persona,wants:m.wants,saysOften:m.quote,rival:(relOf(m).rival||{}).name,desk:(d=>d?d.name+': '+d.text+(d.ok?' (fine)':' (needs him)'):undefined)(deskOf(m))})),context:buildMommoContext()};
   for(let i=0;;i++){
     let d;try{const r=await fetch(LG_FN_URL,{method:'POST',headers:await fnHeaders(),body:JSON.stringify(body)});d=await r.json();}catch(e){d={error:e.message};}
     if(!d.error||i>=1||!_isTransient(d.error))return d;
@@ -64,9 +64,9 @@ async function lgCall(p){
 }
 const lgErr=e=>_isTransient(e)?'The House has hit the free AI limit. Local gossip continues.':/parse/i.test(e)?'The House talked over itself. Try again.':e;
 function lgStatus(t){const e=$('#lg-status');if(e)e.textContent=t||'';}
-function lgComment(c,ts){const m=lgMember(c.author);return m&&c.text?{id:uid(),author:m.id,text:mask(lgClean(c.text)).slice(0,400),ts:ts||Date.now(),likes:Math.floor(Math.random()*6)}:null;}
+function lgComment(c,ts){const m=lgMember(c.author);return m&&c.text?{id:uid(),author:m.id,text:plain(lgClean(c.text)).slice(0,400),ts:ts||Date.now(),likes:Math.floor(Math.random()*6)}:null;}
 const lgClean=s=>cleanMommoText(s);
-function lgNorm(p,ts){const m=lgMember(p.author);if(!m||!p.text)return null;return{id:uid(),author:m.id,kind:LG_KIND[p.kind]!=null?p.kind:'gossip',text:mask(lgClean(p.text)).slice(0,600),ts,date:ymdLocal(new Date(ts)),likes:Math.floor(Math.random()*20),comments:(p.comments||[]).map((c,i)=>lgComment(c,ts+(i+1)*6e4*lgPick([1,2,3,5]))).filter(Boolean).slice(0,10)};}
+function lgNorm(p,ts){const m=lgMember(p.author);if(!m||!p.text)return null;return{id:uid(),author:m.id,kind:LG_KIND[p.kind]!=null?p.kind:'gossip',text:plain(lgClean(p.text)).slice(0,600),ts,date:ymdLocal(new Date(ts)),likes:Math.floor(Math.random()*20),comments:(p.comments||[]).map((c,i)=>lgComment(c,ts+(i+1)*6e4*lgPick([1,2,3,5]))).filter(Boolean).slice(0,10)};}
 
 // One AI call makes a batch. Posts appear one by one over the next hours, so the feed stays alive cheaply.
 async function lgGenerate(manual){
@@ -169,7 +169,7 @@ function lgSettings(){
 // ── Drawing it ─────────────────────────────────────────────────
 function lgFace(id,s=''){if(id==='user')return`<span class="face ${s}" style="--c:var(--amber)">C</span>`;const m=lgMember(id),p=m&&lgParty(m.party);return`<span class="face ${s}" style="--c:${p?p.color:'var(--text3)'}">${m&&m.face?E(m.face):E((m?m.name:id||'?')[0])}${m&&lgWorld().pm&&lgWorld().pm.id===m.id?ico('crown','pm'):''}</span>`;}
 const lgWho=id=>{if(id==='user')return'<b>You</b>';const m=lgMember(id),p=m&&lgParty(m.party);return`<b>${E(m?m.name:id)}</b>${p?` <i class="pt" style="--c:${p.color}">${E(p.short)}</i>`:''}`;};
-const lgText=t=>E(mask(t)).replace(/@(\w+)/g,'<b>@$1</b>').replace(/\n/g,'<br>');
+const lgText=t=>E(plain(t)).replace(/@(\w+)/g,'<b>@$1</b>').replace(/\n/g,'<br>');
 function lgPostHTML(p){
   const m=lgMember(p.author),k=LG_KIND[p.kind||p.type]||'',cs=(p.comments||[]).filter(c=>c.ts<=Date.now()||c.author==='user'),show=p.open?cs:cs.slice(0,2);
   if(lgSel)return`<label class="lp pick${lgSel.has(p.id)?' on':''}"><input type="checkbox" ${lgSel.has(p.id)?'checked':''} onchange="lgTick('${p.id}')"/><div class="lp-b"><header>${lgWho(p.author)}<span>${lfTimeAgo(p.ts)}</span></header><p>${lgText(p.text)}</p></div></label>`;
@@ -193,7 +193,7 @@ function lgSetTab(t){lgTab=t;renderLifeGram();const b=$('#lg-tabs .on'),s=$('#lg
 function renderLifeGram(){
   if(!$('#lg-body'))return;peopleSetup(lgWorld());const w=lgWorld(),pm=lgPM(),pp=pm&&lgParty(pm.party),tp=total(w.parties,p=>w.pop[p.id])||1;
   $('#lg-head').innerHTML=`<div><h2>${E(w.name)}</h2><p>${pm?`President <b>${E(pm.name)}</b>, ${E(pp?pp.name:'')}`:w.election?'No president until the result. Voting '+(elPhase(w.election)==='campaign'?'opens in '+leftText(w.election.start-Date.now()):'closes in '+leftText(w.election.end-Date.now()))+'.':'No president yet. Schedule an election.'}</p></div><button class="btn btn-outline btn-sm" onclick="lgSettings()">World settings</button><div class="seats">${w.parties.map(p=>`<i style="flex:${w.pop[p.id]};background:${p.color}" title="${E(p.name)} ${Math.round(w.pop[p.id]/tp*100)}%"></i>`).join('')}</div><div class="seat-key">${w.parties.map(p=>`<span><i style="background:${p.color}"></i>${E(p.name)} ${Math.round(w.pop[p.id]/tp*100)}%</span>`).join('')}</div>`;
-  const tk=lgVisible().slice(0,6).map(p=>(p.author==='user'?'You':(lgMember(p.author)||{name:p.author}).name)+': '+mask(p.text).slice(0,90));$('#lg-tick').innerHTML=tk.length?`<b>Live</b><div><span>${tk.map(E).join('<u></u>')}<u></u></span></div>`:'';$('#lg-tick').hidden=!tk.length;
+  const tk=lgVisible().slice(0,6).map(p=>(p.author==='user'?'You':(lgMember(p.author)||{name:p.author}).name)+': '+plain(p.text).slice(0,90));$('#lg-tick').innerHTML=tk.length?`<b>Live</b><div><span>${tk.map(E).join('<u></u>')}<u></u></span></div>`:'';$('#lg-tick').hidden=!tk.length;
   $$('#lg-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===lgTab));$$('#lg-body>[data-p]').forEach(x=>x.hidden=x.dataset.p!==lgTab);
   if(lgTab==='feed')lgFeed();
   if(lgTab==='gov')renderGov();

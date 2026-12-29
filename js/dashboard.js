@@ -49,7 +49,7 @@ function renderDashboard(){
 }
 function renderInsights(){
   const t=today();const ins=$('#d-insights');ins.innerHTML='';
-  const add=(msg,cls='')=>{const d=document.createElement('div');d.className='insight '+cls;d.innerHTML='<span>'+E(msg)+'</span>';ins.appendChild(d);};
+  const add=(msg,cls='')=>{const d=document.createElement('div');d.className='insight '+cls;d.innerHTML='<span>'+E(mask(msg))+'</span>';ins.appendChild(d);};
   const db=getDailyBudget();
   const sum=(a,b)=>DB.expenses.filter(e=>e.date>a&&e.date<=b&&e.cat!=='EMI').reduce((x,e)=>x+e.amount,0),d=n=>ymdLocal(daysAgo(n));
   const ts=DB.expenses.filter(e=>e.date===t).reduce((a,e)=>a+e.amount,0),w1=sum(d(7),t),w0=sum(d(14),d(7));

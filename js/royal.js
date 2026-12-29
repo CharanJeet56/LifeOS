@@ -75,7 +75,7 @@ function renderRoyalDash(){
   const p=s.next?(s.xp-s.from)/(s.next[0]-s.from)*100:100;
   $('#rank').innerHTML=`<div class="rank"><div class="crest">${ico('crown')}<i>${s.i+1}</i></div><div><h2>${s.rank}</h2><p>${s.next?(s.next[0]-s.xp).toLocaleString('en-IN')+' XP to '+s.next[1]:'The highest rank'}</p></div><div class="flame">${ico('flame')}<b>${s.streak}</b></div></div>${bar(p)}`;
   $('#quests').innerHTML=questRows();questCheer(s);renderStage();renderDeck();renderDesk();renderPulse();renderWrCard();
-  const up=upcoming(10);$('#d-up').innerHTML=up.length?up.slice(0,5).map(upRow).join(''):'<p class="text-dim">Nothing in the next 10 days.</p>';
+  const up=upcoming(10);$('#d-up').innerHTML=up.length?up.slice(0,5).map(u=>upRow({...u,what:mask(u.what)})).join(''):'<p class="text-dim">Nothing in the next 10 days.</p>';
   renderHouseCard();
   // The year, one stitch per day
   const wks=innerWidth<769?18:innerWidth<1200?30:53,st=dayAt(t,-(wks*7-1)+(6-(new Date().getDay()+6)%7));let c='',lab='',pm='';
@@ -115,7 +115,7 @@ function cmdRun(){
     else if(/\d/.test(s)){const r=qlParse(s);if(r.items.length)add('Log '+r.items.map(i=>i.desc+' '+fmt(i.amount)).join(', '),'Expense','wallet',()=>openQuickLog(s));}
     $$('.nav-item').forEach(n=>{if(n.textContent.toLowerCase().includes(q))add(n.textContent.trim(),'Go to','arrow-right',()=>navigate(n.dataset.page));});
     if(q.length>1){const hit=(a,f,sub,pg,ic)=>a.filter(x=>f(x).toLowerCase().includes(q)).slice(-4).reverse().forEach(x=>add(f(x).slice(0,80),sub(x),ic,()=>navigate(pg)));
-      hit(DB.tasks,x=>x.title||'',x=>x.done?'Task, done':'Task','tasks','list-checks');hit(DB.expenses,x=>mask(x.desc||''),x=>fmt(x.amount)+', '+qlDay(x.date),'finance','wallet');hit(DB.posts,x=>x.text||'',x=>'LifeFeed, '+x.date,'lifefeed','notebook-pen');hit(DB.corpLogs,x=>x.text||'',x=>'Work, '+x.date,'corporate','building-2');hit(DB.goals,x=>x.name||'',()=>'Goal','goals','target');hit(DB.skills,x=>x.name||'',()=>'Topic','skills','graduation-cap');hit(DB.students,x=>x.name||'',()=>'Student','income','hand-coins');}
+      hit(DB.tasks,x=>x.title||'',x=>x.done?'Task, done':'Task','tasks','list-checks');hit(DB.expenses,x=>x.desc||'',x=>fmt(x.amount)+', '+qlDay(x.date),'finance','wallet');hit(DB.posts,x=>x.text||'',x=>'LifeFeed, '+x.date,'lifefeed','notebook-pen');hit(DB.corpLogs,x=>x.text||'',x=>'Work, '+x.date,'corporate','building-2');hit(DB.goals,x=>x.name||'',()=>'Goal','goals','target');hit(DB.skills,x=>x.name||'',()=>'Topic','skills','graduation-cap');hit(DB.students,x=>x.name||'',()=>'Student','income','hand-coins');}
     if(!cmdL.length)add('Ask Mommo: '+s,'No match in your data','sparkles',()=>{navigate('mommo');$('#mommo-input').value=s;askMommo();});
   }else [['Log expenses','Opens the quick log','wallet',()=>openQuickLog()],['task call the bank tomorrow','Adds a task','list-checks'],['study python 2h','Logs study time','graduation-cap'],['water 2','Adds two glasses','droplet'],['earned 2000 from tutoring','Adds income','hand-coins'],['work fixed the deployment','Adds a work log','building-2'],['ask how am I doing?','Talks to Mommo','sparkles']].forEach(x=>add(x[0],x[1],x[2],x[3]||(()=>{openCmd();$('#cmd-in').value=x[0];cmdRun();return true;})));
   cmdI=0;cmdDraw();

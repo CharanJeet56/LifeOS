@@ -24,7 +24,7 @@ const DESKS={
   hours:['Office hours',()=>{const m=monthStats(ymNow());return[m.avg?hm(m.avg)+' on a usual office day':'No office hours this month',!m.avg||m.avg<=600,'Open work',"navigate('corporate')"];}],
   score:['Life score',()=>{const s=computeHealthScore().score;return[s+' out of 100',s>=60,'See dashboard',"navigate('dashboard')"];}],
   streak:['Streak',()=>{const s=royalStats().streak||0;return[s+' day'+(s===1?'':'s')+' in a row',s>=3,'See dashboard',"navigate('dashboard')"];}],
-  goals:['Goals',()=>{const g=DB.goals.filter(x=>x.saved<x.target).sort((a,b)=>b.saved/b.target-a.saved/a.target)[0];return g?[Math.round(g.saved/g.target*100)+'% of '+mask(g.name||'your goal'),g.saved>0,'Open goals',"navigate('goals')"]:['No goal running',false,'Add a goal',"navigate('goals')"];}],
+  goals:['Goals',()=>{const g=DB.goals.filter(x=>x.saved<x.target).sort((a,b)=>b.saved/b.target-a.saved/a.target)[0];return g?[Math.round(g.saved/g.target*100)+'% of '+plain(g.name||'your goal'),g.saved>0,'Open goals',"navigate('goals')"]:['No goal running',false,'Add a goal',"navigate('goals')"];}],
   laws:['Laws',()=>{const w=lgWorld(),n=openCases().length;return[n?n+' open court case'+(n>1?'s':''):w.laws.filter(l=>lawLive(l)).length+' laws in force, no open case',!n,n?'Go to court':'Open laws',`closeModal();lgSetTab('${n?'court':'laws'}')`];}],
   diary:['Journal',()=>{const d=DB.posts.map(p=>p.date).sort().pop(),n=d?daysBetween(d,today()):null;return[n==null?'Nothing written yet':n?'Last written '+n+' day'+(n>1?'s':'')+' ago':'Written today',n!=null&&n<=3,'Write now',"navigate('lifefeed')"];}]
 };
@@ -106,12 +106,12 @@ function memberOpen(id){
     <p class="text-dim text-sm">${said} post${said===1?'':'s'} in the feed, ${Math.max(0,f)} like${f===1?'':'s'} from you</p>
     <div class="flex gap8 flex-wrap mt16"><button class="btn btn-amber" onclick="memberAsk('${E(m.id)}')">Ask them</button><button class="btn btn-outline" onclick="lgEditMember('${E(m.id)}')">Edit</button>${m.story?'':`<button class="btn btn-outline" onclick="memberWrite('${E(m.id)}')">${ico('sparkles')} Write their story</button>`}</div></div>`);
 }
-function memberAsk(id){const m=lgMember(id),d=deskOf(m);closeModal();lgSetTab('feed');const i=$('#lg-input');i.value='@'+m.name+' '+(d?(d.ok?'your desk is green. What should I do next?':'your desk is red: '+mask(d.text)+'. What should I do today?'):'what should I do today?');i.focus({preventScroll:true});i.setSelectionRange(i.value.length,i.value.length);}
+function memberAsk(id){const m=lgMember(id),d=deskOf(m);closeModal();lgSetTab('feed');const i=$('#lg-input');i.value='@'+m.name+' '+(d?(d.ok?'your desk is green. What should I do next?':'your desk is red: '+plain(d.text)+'. What should I do today?'):'what should I do today?');i.focus({preventScroll:true});i.setSelectionRange(i.value.length,i.value.length);}
 let bioBusy=false;
 async function memberWrite(id,quiet){
   const m=lgMember(id);if(!m||bioBusy)return;bioBusy=true;if(!quiet)toast('Writing about '+m.name+'…','info');
   try{const d=await lgCall({mode:'dossier',person:{name:m.name,role:m.role,persona:m.persona,party:(lgParty(m.party)||{}).name},desks:Object.entries(DESKS).map(([k,v])=>({key:k,watches:v[0]}))});if(d.error||!d.story)throw new Error(d.error||'empty');
-    const x=lgMember(id);if(x){const c=(t,n)=>mask(lgClean(t||'')).slice(0,n);dossierPut(x,[DESKS[d.desk]?d.desk:'',c(d.story,180),c(d.wants,140),c(d.quote,90),c(d.secret,140)]);saveDB();}
+    const x=lgMember(id);if(x){const c=(t,n)=>plain(lgClean(t||'')).slice(0,n);dossierPut(x,[DESKS[d.desk]?d.desk:'',c(d.story,180),c(d.wants,140),c(d.quote,90),c(d.secret,140)]);saveDB();}
   }catch(e){if(!quiet)toast('Could not write it now. Try again later.','bad');bioBusy=false;return;}
   bioBusy=false;renderLifeGram();if(!quiet)memberOpen(id);
 }

@@ -140,11 +140,9 @@ async function build(type: string, DB: any) {
   const n = span(a, b), pa = type === "monthly" ? shift(a, -1).slice(0, 8) + "01" : shift(a, -n), pb = type === "monthly" ? [shift(pa, n - 1), shift(a, -1)].sort()[0] : shift(a, -1);
   const label = type === "daily" ? nice(t) : type === "weekly" ? nice(a, { day: "numeric", month: "short" }) + " to " + nice(b, { day: "numeric", month: "short" }) : nice(a, { month: "long", year: "numeric" });
 
-  // Lender and loan names stay out of the inbox
-  const pv = DB.settings?.privacy || {}, hide = pv.mask !== false, words = [...(pv.words || ["loan", "emi", "lender", "borrowed"]), ...(DB.debts || []).map((d: any) => d.label)].map((w: any) => String(w || "").trim()).filter((w) => w.length > 2).sort((x, y) => y.length - x.length);
-  const re = words.length ? new RegExp("(" + words.map((w) => (/^\w/.test(w) ? "\\b" : "") + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")s?(?!\\w)", "gi") : null;
-  const mask = (s: unknown) => hide && re ? String(s ?? "").replace(re, "a commitment").replace(/(a commitment)(\s+a commitment)+/gi, "$1").replace(/^a c/, "A c") : String(s ?? ""), M = (s: unknown) => esc(mask(s));
-  const cat = (c: string) => hide && c === "EMI" ? "Commitments" : c;
+  // These emails go only to the owner, so they use the real names
+  const mask = (s: unknown) => String(s ?? ""), M = (s: unknown) => esc(mask(s));
+  const cat = (c: string) => c;
 
   const pick = (x: string, y: string) => {
     const I = (l: any[]) => (l || []).filter((e) => e.date && e.date >= x && e.date <= y), at = Object.entries(DB.corpAttendance || {}).filter(([d]) => d >= x && d <= y) as [string, any][], ex = I(DB.expenses), days = Object.entries(DB.work?.days || {}).filter(([d]) => d >= x && d <= y) as [string, any][];
@@ -181,13 +179,13 @@ async function build(type: string, DB: any) {
   }
   // What is coming
   const until = shift(t, type === "daily" ? 1 : 7), due = (dd: number, last: string, off2: boolean, name: string, amt: number) => { if (off2 || !dd) return null; for (const m of [t.slice(0, 7), shift(t.slice(0, 8) + "28", 7).slice(0, 7)]) { const x = m + "-" + String(Math.min(dd, new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate())).padStart(2, "0"); if (x > t && x <= until && last < m) return [x, name, inr(amt)]; } return null; };
-  const next = [...(DB.bills || []).map((x: any) => due(x.day, x.last || "", x.off, mask(x.desc), x.amount)), ...(DB.debts || []).filter((d: any) => d.paid < d.total).map((d: any) => due(+d.dueDay || 0, "", false, "A commitment is due", d.emi)), ...(DB.tasks || []).filter((k: any) => !k.done && k.due && k.due <= until).map((k: any) => [k.due, mask(k.title), k.due < t ? "Overdue" : ""])].filter(Boolean).sort((x: any, y: any) => x[0].localeCompare(y[0])) as string[][];
+  const next = [...(DB.bills || []).map((x: any) => due(x.day, x.last || "", x.off, mask(x.desc), x.amount)), ...(DB.debts || []).filter((d: any) => d.paid < d.total).map((d: any) => due(+d.dueDay || 0, "", false, d.label, d.emi)), ...(DB.tasks || []).filter((k: any) => !k.done && k.due && k.due <= until).map((k: any) => [k.due, mask(k.title), k.due < t ? "Overdue" : ""])].filter(Boolean).sort((x: any, y: any) => x[0].localeCompare(y[0])) as string[][];
   if (next.length) body += card(rows(next.slice(0, 8).map(([d, w, v]) => [esc(w) + `<br><span style="font-size:13px;color:${C.dim}">${nice(d, { weekday: "short", day: "numeric", month: "short" })}</span>`, v, v === "Overdue" ? C.bad : C.gold])), type === "daily" ? "Tomorrow" : "The week ahead");
 
   // Mommo's letter
   const facts = (d: any) => ({ spent: d.out, earned: sum(d.inc), wasted: d.waste, studyHours: +d.hrs.toFixed(1), tasksDone: d.tk.length, officeDays: d.wfo.length, homeDays: d.wfh.length, workoutDays: d.wo });
   try {
-    const { text } = await gemini(`You are Mommo, a sharp and caring coach writing to Charan, a software engineer in Hyderabad. Write ${type === "daily" ? "2 to 3" : "4 to 6"} sentences in plain text, no greeting, no sign-off, no markdown. Use only the numbers given. Say what stood out, one honest observation, and one specific thing to do next. Never mention loans, EMIs or lenders. Use ₹.`,
+    const { text } = await gemini(`You are Mommo, a sharp and caring coach writing to Charan, a software engineer in Hyderabad. Write ${type === "daily" ? "2 to 3" : "4 to 6"} sentences in plain text, no greeting, no sign-off, no markdown. Use only the numbers given. Say what stood out, one honest observation, and one specific thing to do next. Use ₹.`,
       [{ role: "user", parts: [{ text: JSON.stringify({ report: type, period: label, now: facts(N), before: facts(P), dailyLimit: limit, monthlyBudget: budget, spentThisMonth: mo.out, topCategories: group(N.ex.filter((e) => e.cat !== "EMI"), "cat").slice(0, 4), habits: hab, daysInPeriod: n }) }] }], { temperature: 0.8, maxOutputTokens: 2048 }, 15000);
     body = card(p(M(text.replace(/[*`#]/g, "")).replace(/\n+/g, "<br>"), `font:17px/1.6 ${SERIF};color:${C.ink};margin:0`), "Mommo’s note") + body;
   } catch (e) { console.warn("note skipped", String(e)); }

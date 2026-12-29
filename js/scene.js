@@ -83,7 +83,7 @@ const publicPost=p=>p.author!=='user'&&!isPrivate(p.text)&&!/\b(debts?|lenders?|
 function firstLine(t,n=120){t=t.replace(/\s+/g,' ').trim();const s=t.match(/^.{24,}?[.!?](?=\s|$)/);const o=s&&s[0].length<=n?s[0]:t;return o.length<=n?o:o.slice(0,n).replace(/\s+\S*$/,'')+'…';}
 function buildStories(){
   const s=royalStats(),m=safeToSpend(),me=[],t=today(),w=n=>s.ix[dayAt(t,-n)]||{},st=lastDays(7,x=>x.st),sh=total(st,x=>x),q=questsFor(t),dn=q.filter(x=>x.ok).length;
-  const add=(k,h,sub,viz,b,go,o={})=>me.push({k,h,sub,viz,b,go,...o});
+  const add=(k,h,sub,viz,b,go,o={})=>me.push({k,h:mask(h),sub:mask(sub),viz,b,go,...o});
   add('Money',m.safe>=0?fmt(m.safe)+' is safe to spend today':'Today is '+fmt(-m.safe)+' past the line',m.spentToday?fmt(m.spentToday)+' spent so far':'Nothing logged yet today',lastDays(7,x=>x.ex),'Log an expense','openQuickLog()',{money:1});
   if(q.length)add('Quests',dn===q.length?'Every quest is done. The court celebrates.':dn?dn+' of '+q.length+' quests done, '+total(q.filter(x=>!x.ok),x=>x.xp)+' XP still waiting':total(q,x=>x.xp)+' XP is waiting for you today',s.next?(s.next[0]-s.xp).toLocaleString('en-IN')+' XP to '+s.next[1]:s.rank,lastDays(7,(x,d)=>questDayXP(d,x)),'See quests',"$('[data-dash=quests]').scrollIntoView({behavior:'smooth',block:'center'})");
   add('Study',sh?sh.toFixed(1)+' hours studied in seven days':'The library has been quiet for seven days',sh>=15?'Weekly goal reached':(15-sh).toFixed(1)+'h to the weekly goal',st,'Log study',"navigate('skills')");

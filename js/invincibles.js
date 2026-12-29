@@ -27,7 +27,7 @@ function debtChanged(msg){saveDB();renderDebts();renderDashboard();if(msg)toast(
 function editDebt(id){
   const d=id?debtById(id):{total:0,emi:0,basePaid:0,dueDay:'',color:'#e9c46a',baseAsOf:today()};if(!d)return;if(id)debtBasePaid(d);
   openEditor({title:id?'Edit '+d.label:'New Invincible',value:{...d,basePaid:d.basePaid},ok:id?'Save':'Add',del:id?()=>delDebt(id):null,fields:[
-    {k:'label',label:'Name',req:1,full:1,hint:'Only shown on this page. The dashboard, emails and LifeGram call it a commitment.'},
+    {k:'label',label:'Name',req:1,full:1,hint:'The dashboard calls it a commitment. Everywhere else shows this name.'},
     {k:'total',label:'Total to pay (₹)',type:'number',req:1},{k:'emi',label:'Monthly amount (₹)',type:'number'},
     {k:'basePaid',label:'Already paid before tracking (₹)',type:'number'},{k:'baseAsOf',label:'Paid up to this date',type:'date',hint:'Payments on or before this date count as part of that amount.'},
     {k:'dueDay',label:'Due day of the month',type:'number'},{k:'rate',label:'Interest % a year',type:'number',hint:'Used to choose what to clear first.'},

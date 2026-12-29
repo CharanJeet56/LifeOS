@@ -121,7 +121,7 @@ const AG={
     say:a=>`Draft your ${monthName(a.ym)} budget${a.lines.length?': '+a.lines.map(l=>l.c+' '+fmt(l.amt)).join(', ')+'. Other lines stay at your usual amounts':' from your usual spending'}. You still send it to the House`,
     run:a=>{const b=budgetDraft(a.ym);a.lines.forEach(l=>{if(/^emi$/i.test(l.c))return;const x=b.lines.find(q=>q.c.toLowerCase()===l.c.toLowerCase());if(x)x.amt=l.amt;else b.lines.push({c:l.c,usual:0,amt:l.amt});});if(!b.lines.length)return null;const w=lgWorld(),old=budFor(a.ym)||null;w.budgets=[b,...w.budgets.filter(x=>x.ym!==a.ym)].slice(0,14);return{op:'budget',ym:a.ym,id:b.id,old};}},
 };
-const agSay=a=>{try{return mask(AG[a.type].say(a));}catch(e){return'';}};
+const agSay=a=>{try{return plain(AG[a.type].say(a));}catch(e){return'';}};
 function agCheck(l){const o=[],seen=new Set();(Array.isArray(l)?l:[]).slice(0,20).forEach(a=>{const d=a&&Object.hasOwn(AG,a.type)&&AG[a.type];let c=null;try{c=d&&d.ok(a);}catch(e){}if(!c)return;const s={type:a.type,...c},k=JSON.stringify(s);if(!seen.has(k)){seen.add(k);o.push(s);}});return o;}
 
 // ── Talking to the AI ──────────────────────────────────────────
@@ -165,7 +165,7 @@ const agMemory=m=>m.act?' [Steps you suggested: '+m.act.items.map(agSay).filter(
 
 // ── The card ───────────────────────────────────────────────────
 function agCard(act){
-  const old=act.day!==today()&&act.st==='new',n=act.items.length,row=(a,i)=>{const s=act.said&&act.said[i]||agSay(a);return act.st==='new'&&!old?`<label class="ag-r"><input type="checkbox" checked data-i="${i}" onchange="agCount('${act.id}')"/>${ico(AG[a.type].ic)}<span>${E(s)}</span></label>`:`<div class="ag-r ${act.st==='done'&&(act.ran||[]).includes(i)?'did':'not'}">${ico(act.st==='done'?(act.ran||[]).includes(i)?'check':'x':AG[a.type].ic)}<span>${E(s)}</span></div>`;};
+  const old=act.day!==today()&&act.st==='new',n=act.items.length,row=(a,i)=>{const w=act.said&&act.said[i]||agSay(a),s=agDesk(act.id)?mask(w):w;return act.st==='new'&&!old?`<label class="ag-r"><input type="checkbox" checked data-i="${i}" onchange="agCount('${act.id}')"/>${ico(AG[a.type].ic)}<span>${E(s)}</span></label>`:`<div class="ag-r ${act.st==='done'&&(act.ran||[]).includes(i)?'did':'not'}">${ico(act.st==='done'?(act.ran||[]).includes(i)?'check':'x':AG[a.type].ic)}<span>${E(s)}</span></div>`;};
   const foot=old?'<p>These are from an earlier day. Ask me again for fresh ones.</p>':act.st==='new'?`<div class="ag-f"><button class="btn btn-amber btn-sm" onclick="agRun('${act.id}')">Do ${n===1?'it':'all '+n}</button><button class="btn btn-outline btn-sm" onclick="agSkip('${act.id}')">Not now</button></div><p>Nothing has changed yet.</p>`
     :act.st==='done'?`<div class="ag-f"><button class="btn btn-outline btn-sm" onclick="agUndo('${act.id}')">Undo</button><p>${(act.ran||[]).length} of ${n} done</p></div>`:`<p>${act.st==='undone'?'Undone. Everything is back as it was.':'Left as it was.'}</p>`;
   return`<div class="ag s-${act.st}" id="ag-${act.id}"><b>${act.st==='done'?'Done':act.st==='new'?'Shall I do this?':act.st==='undone'?'Undone':'Not done'}</b>${act.items.map(row).join('')}${foot}</div>`;

@@ -121,7 +121,7 @@ function deskMark(x,w){ // marks the day only. Hours stay empty, because the app
 }
 function deskLog(steps,by){
   const id=uid();DB.agentLog=[{id,at:Date.now(),steps,...(by?{by}:{})},...(DB.agentLog||[])].slice(0,40);saveDB();if(by)return id;agRefresh();agBadge();
-  toast(steps.length===1?steps[0].say.replace(/ \(now .*\)$/,''):steps.length+' changes made','good');const u=document.createElement('button');u.textContent='Undo';u.onclick=()=>agUndo(id);$('#toast').appendChild(u);return id;
+  toast(steps.length===1?mask(steps[0].say.replace(/ \(now .*\)$/,'')):steps.length+' changes made','good');const u=document.createElement('button');u.textContent='Undo';u.onclick=()=>agUndo(id);$('#toast').appendChild(u);return id;
 }
 function deskSteps(raw,by){
   const done=[];raw.forEach(r=>{const a=agCheck([r])[0];if(!a)return;const say=agSay(a);let u=null;try{u=AG[a.type].run(a);}catch(e){console.warn('Step failed',a.type,e);}if(u)done.push({say,u});});

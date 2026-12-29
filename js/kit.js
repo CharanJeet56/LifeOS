@@ -24,7 +24,8 @@ function saveFile(name,text,type){const u=URL.createObjectURL(new Blob([text],{t
 const csvCell=v=>{let s=String(v==null?'':v);if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
 const toCSV=rows=>rows.map(r=>r.map(csvCell).join(',')).join('\n');
 
-// ── Privacy: keep lender and loan names off shared screens ─────
+// ── Privacy: the dashboard hides lender and loan names, because other people may see it.
+// Every other page, Mommo, LifeGram and the emails use the real names, through plain().
 const PRIVATE_DEFAULT=['loan','emi','lender','borrowed'];
 function privacy(){const p=DB.settings.privacy||(DB.settings.privacy={});if(!p.words)p.words=PRIVATE_DEFAULT.slice();if(p.mask==null)p.mask=true;return p;}
 function privateRe(){
@@ -32,8 +33,9 @@ function privateRe(){
   return w.length?new RegExp('('+w.join('|')+')s?(?![\\w])','gi'):null;
 }
 const isPrivate=s=>{const r=privateRe();return !!(r&&r.test(String(s||'')));};
+const plain=s=>String(s??'');
 function mask(s,as='a commitment'){if(!privacy().mask)return String(s||'');const r=privateRe();return r?String(s||'').replace(r,as).replace(/(a commitment)(\s+a commitment)+/gi,'$1').replace(/^a c/,'A c'):String(s||'');}
-// Same data for the AI, with those names taken out
+// The same data with those names taken out, for AI text that lands on the dashboard
 function safeContext(){try{return JSON.parse(mask(JSON.stringify(buildMommoContext())));}catch(e){return buildMommoContext();}}
 function toggleBlur(){const p=privacy();p.blur=!p.blur;saveDB();applyBlur();toast(p.blur?'Amounts hidden':'Amounts shown','info');}
 function applyBlur(){const b=!!privacy().blur;document.body.classList.toggle('blur-money',b);const e=$('#eye-btn');if(e){e.innerHTML=ico(b?'eye-off':'eye');e.setAttribute('aria-label',b?'Show amounts':'Hide amounts');}}
@@ -154,7 +156,7 @@ function openDay(ds){
   const row=(t,l)=>l.length?`<div class="day-sec"><h4>${t}</h4>${l.map(x=>`<div>${x}</div>`).join('')}</div>`:'';
   openModal(new Date(ds+'T12:00').toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'}),
     `<div class="tiles">${[['Spent',fmt(total(ex))],['Study',total(st,s=>s.hrs).toFixed(1)+'h'],['Habits',hb.length+'/'+DB.habits.length],['Work',attType(a)?attType(a).toUpperCase()+(attMins(a)?' '+hm(attMins(a)):''):'None']].map(x=>`<div class="tile"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div>
-    ${row('Spending',ex.map(e=>`${E(mask(e.desc))} <b class="money">${fmt(e.amount)}</b>`))}${row('Tasks finished',tk.map(t=>E(t.title)))}${row('Work',lg.map(l=>E(l.text)))}${row('Study',st.map(s=>E(s.topic)+' '+s.hrs+'h'))}${row('Workout',wo.map(w=>E(w.name)+' '+w.sets+'×'+w.reps))}${row('Journal',ps.map(p=>E(p.text)))}
+    ${row('Spending',ex.map(e=>`${E(e.desc)} <b class="money">${fmt(e.amount)}</b>`))}${row('Tasks finished',tk.map(t=>E(t.title)))}${row('Work',lg.map(l=>E(l.text)))}${row('Study',st.map(s=>E(s.topic)+' '+s.hrs+'h'))}${row('Workout',wo.map(w=>E(w.name)+' '+w.sets+'×'+w.reps))}${row('Journal',ps.map(p=>E(p.text)))}
     ${ex.length||st.length||hb.length||tk.length||lg.length||ps.length||wo.length?'':'<p class="text-dim">Nothing recorded on this day.</p>'}
     <div class="flex gap8 flex-wrap mt16"><button class="btn btn-outline" onclick="closeModal();openDay('${dayAt(ds,-1)}')">Day before</button>${ds<today()?`<button class="btn btn-outline" onclick="closeModal();openDay('${dayAt(ds,1)}')">Day after</button>`:''}${ds<=today()?`<button class="btn btn-amber" onclick="closeModal();openQuickLog('','${ds}')">Add expense</button>`:''}</div>`);
 }

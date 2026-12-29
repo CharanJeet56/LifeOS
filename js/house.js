@@ -33,7 +33,7 @@ function pleaPick(id,n){const i=$('#plea-'+id);i.value=PLEAS[n];i.focus({prevent
 async function courtTrial(id,absent){
   let c=lgWorld().cases.find(x=>x.id===id);if(!c||c.st!=='plea')return;c.st='trial';saveDB();renderLifeGram();let d=null;
   if(!absent&&!REAL.test(c.plea||''))try{d=await lgCall({mode:'trial',trial:{law:c.text,plea:c.plea||'',timesBrokenBefore:c.n||0,attacker:c.attacker,defender:c.defender,judge:c.judge}});if(d.error||!d.words)d=null;}catch(e){d=null;}
-  c=lgWorld().cases.find(x=>x.id===id);if(!c||c.st!=='trial')return;const r=d||localTrial(c),ok=t=>mask(lgClean(t||'')).slice(0,320);
+  c=lgWorld().cases.find(x=>x.id===id);if(!c||c.st!=='trial')return;const r=d||localTrial(c),ok=t=>plain(lgClean(t||'')).slice(0,320);
   c.attack=ok(r.attack);c.defence=ok(r.defence);c.words=ok(r.words);c.verdict=['guilty','warning','free'].includes(r.verdict)?r.verdict:'guilty';
   c.fine=c.verdict==='guilty'?fineFor(c):0;c.st=c.verdict==='guilty'?'verdict':'result';c.until=dayAt(today(),COURT_DAYS);
   const V={guilty:'GUILTY. Fine '+fmt(c.fine)+'.',warning:'Only a warning this time.',free:'He walks free.'};
@@ -74,7 +74,7 @@ function renderCourt(){
   const typed={};$$('#lg-court textarea').forEach(x=>typed[x.id]=x.value);
   const w=lgWorld(),now=w.cases.filter(c=>c.st!=='closed'),old=w.cases.filter(c=>c.st==='closed'),V={guilty:['Guilty','var(--red)'],warning:['Warning','var(--amber)'],free:['Free to go','var(--green)']};
   const said=(id,side,t)=>t?`<div class="say ${side}">${lgFace(id)}<div><b>${E(nameOf(id))}</b><small>${side==='att'?'Against you':side==='def'?'On your side':'Judge'}</small><p>${E(t)}</p></div></div>`:'';
-  const card=c=>`<section class="card case ${c.st}"><header>${gavel(c.fresh)}<div><h2>Broken law: ${E(mask(c.text))}</h2><p class="text-dim">${c.n?'Broken '+(c.n+1)+' times now. ':'First time in court. '}${c.st==='plea'?'Speak before '+qlDay(c.by)+' ends, or they decide without you.':''}</p></div></header>
+  const card=c=>`<section class="card case ${c.st}"><header>${gavel(c.fresh)}<div><h2>Broken law: ${E(plain(c.text))}</h2><p class="text-dim">${c.n?'Broken '+(c.n+1)+' times now. ':'First time in court. '}${c.st==='plea'?'Speak before '+qlDay(c.by)+' ends, or they decide without you.':''}</p></div></header>
     ${c.st==='plea'?`<label for="plea-${c.id}">What happened?</label><textarea id="plea-${c.id}" rows="2" maxlength="300" placeholder="Tell the judge the truth"></textarea><div class="ql-chips scroll mt8">${PLEAS.map((p,i)=>`<button class="ql-chip" onclick="pleaPick('${c.id}',${i})">${p}</button>`).join('')}</div><button class="btn btn-amber mt16" onclick="courtPlea('${c.id}')">Start the trial</button>`:''}
     ${c.st==='trial'?'<p class="in-session">The court is in session…</p>':''}
     ${c.plea&&c.st!=='plea'?`<div class="say you">${lgFace('user')}<div><b>You</b><p>${E(c.plea)}</p></div></div>`:''}
@@ -83,7 +83,7 @@ function renderCourt(){
     ${c.st==='result'?`<div class="verdict ${c.verdict}"><b>${V[c.verdict][0]}</b><span>No fine this time.</span></div><button class="btn btn-amber" onclick="courtClose('${c.id}')">Thanks, judge</button>`:''}
     ${c.st==='serving'?`<div class="verdict"><b>Serving</b><span>${E((DB.tasks.find(x=>x.id===c.task)||{title:'Task removed'}).title.replace('Court order: ',''))}, due ${qlDay(c.until).toLowerCase()}.</span></div><div class="flex gap8 flex-wrap"><button class="btn btn-amber" onclick="navigate('tasks')">Open tasks</button><button class="btn btn-outline" onclick="courtPay('${c.id}')">Pay ${fmt(c.fine)} instead</button></div>`:''}</section>`;
   $('#lg-court').innerHTML=(now.map(card).join('')||`<section class="card case none">${gavel()}<div><h2>No case today</h2><p class="text-dim">Break a law and you will be standing here. Fines go to your own purse.</p></div></section>`)
-    +`<section class="card"><div class="sec-head">Old cases</div>${old.length?old.slice(0,20).map(c=>`<div class="bill-row"><span style="flex:1"><b>${E(mask(c.text))}</b><small class="text-dim" style="display:block">${qlDay(c.end||c.at)}${c.how==='served'?', task done':c.how==='missed'?', task missed, '+fmt(c.fine)+' paid':c.how==='paid'?', '+fmt(c.fine)+' paid':''}</small></span><em style="font-style:normal;font-weight:650;color:${V[c.verdict][1]}">${V[c.verdict][0]}</em><button class="icon-b" aria-label="Remove case" onclick="courtDrop('${c.id}')">${ico('trash')}</button></div>`).join(''):'<p class="text-dim">A clean record. Slay.</p>'}</section>`;
+    +`<section class="card"><div class="sec-head">Old cases</div>${old.length?old.slice(0,20).map(c=>`<div class="bill-row"><span style="flex:1"><b>${E(plain(c.text))}</b><small class="text-dim" style="display:block">${qlDay(c.end||c.at)}${c.how==='served'?', task done':c.how==='missed'?', task missed, '+fmt(c.fine)+' paid':c.how==='paid'?', '+fmt(c.fine)+' paid':''}</small></span><em style="font-style:normal;font-weight:650;color:${V[c.verdict][1]}">${V[c.verdict][0]}</em><button class="icon-b" aria-label="Remove case" onclick="courtDrop('${c.id}')">${ico('trash')}</button></div>`).join(''):'<p class="text-dim">A clean record. Slay.</p>'}</section>`;
   Object.entries(typed).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.value=v;});
 }
 
@@ -100,7 +100,7 @@ function budgetDraft(ym){
   const rest=median(by.map(o=>Object.entries(o).filter(([c])=>!names.has(c)).reduce((x,[,v])=>x+v,0)));if(rest>=50)top.push({c:'*',usual:Math.round(rest),amt:to50(rest*(1-cut))||50});
   return{id:uid(),ym,by:pm?pm.id:lgRole('Budget hawk','criticises'),st:'draft',at:today(),cut:Math.round(cut*100),lines:top,income:Math.round(median(ms.map(m=>total(inYm(DB.income,m)))))};
 }
-const budTotal=b=>total(b.lines,l=>l.amt),budName=c=>c==='*'?'Everything else':mask(catName(c));
+const budTotal=b=>total(b.lines,l=>l.amt),budName=c=>c==='*'?'Everything else':plain(catName(c));
 const budFor=ym=>lgWorld().budgets.find(b=>b.ym===ym);
 const budNextYm=()=>+today().slice(8)>=25?ymAdd(ymNow(),1):ymNow();
 function budPresent(ym,auto){
@@ -119,7 +119,7 @@ async function budVote(id){
   try{d=await lgCall({mode:'budget',budget:{month:monthName(b.ym),presentedBy:b.by,total:tot,usualIncome:b.income,lines:b.lines.map(l=>({name:budName(l.c),planned:l.amt,usual:l.usual}))}});}catch(e){d={};}
   budBusy=false;b=lgWorld().budgets.find(x=>x.id===id);if(!b)return;const over=b.income&&tot>b.income;let yes=3,no=0;
   lgActive().forEach(m=>{const x=(d.votes||[]).find(q=>lgMember(q.author)===m),st=(lgParty(m.party)||{}).stance;(x?x.vote==='yes':luck(b.id+m.id+tot)<(st==='defends'?.85:st==='criticises'?.4:.6)-(over?.35:0))?yes++:no++;});
-  b.votes={yes,no};b.speech=d.speech?mask(lgClean(d.speech)).slice(0,300):'';b.st=yes>no?'passed':'rejected';
+  b.votes={yes,no};b.speech=d.speech?plain(lgClean(d.speech)).slice(0,300):'';b.st=yes>no?'passed':'rejected';
   lgAdd([lgSay(b.by,'news',(b.speech?b.speech+' ':'')+'Result: '+yes+' yes, '+no+' no. '+(b.st==='passed'?'The '+monthName(b.ym)+' budget passed!':'The House said no.'),{comments:(d.votes||[]).filter(x=>x.reason).slice(0,8).map(x=>lgComment({author:x.author,text:(x.vote==='yes'?'Yes. ':'No. ')+x.reason})).filter(Boolean)})]);
   if(b.st==='passed')budApply(b);const pm=lgPM();if(pm)lgPop(pm.party,b.st==='passed'?3:-3);
   saveDB();renderLifeGram();toast(b.st==='passed'?'Budget passed, '+yes+' to '+no:'Budget rejected, '+no+' to '+yes,b.st==='passed'?'good':'bad');
@@ -181,5 +181,5 @@ function protestBanner(){
 function houseTick(){const w=lgWorld(),a=courtTick(w),b=budgetTick(w),c=protestTick(w);if(a||b||c){saveDB();if($('#page-lifegram.active')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))renderLifeGram();}}
 function houseBrief(){
   const w=lgWorld(),c=w.cases[0],b=budFor(ymNow())||budFor(budNextYm()),i=idleInfo();
-  return{court:c?{law:mask(c.text),stage:c.st,verdict:c.verdict||'none yet'}:null,budget:b?{month:monthName(b.ym),total:budTotal(b),status:b.st}:null,protest:w.protest&&i?{about:'tax money not used',amount:i.left,days:i.days,promisedDate:w.protest.promise||null}:null};
+  return{court:c?{law:plain(c.text),stage:c.st,verdict:c.verdict||'none yet'}:null,budget:b?{month:monthName(b.ym),total:budTotal(b),status:b.st}:null,protest:w.protest&&i?{about:'tax money not used',amount:i.left,days:i.days,promisedDate:w.protest.promise||null}:null};
 }

@@ -207,7 +207,7 @@ let qlAiBusy=false;
 async function moneyAsk(q,btn){
   const out=$('#money-ai-out');if(!out||qlAiBusy)return;
   qlAiBusy=true;out.hidden=false;out.textContent='Mommo is reading your numbers…';if(btn)btn.classList.add('on');
-  try{out.textContent=await qlAsk(q,safeContext());}
+  try{out.textContent=await qlAsk(q,buildMommoContext());}
   catch(e){out.textContent=_isTransient(e.message)?'Mommo has hit the free Gemini limit. Try again in a minute.':'Mommo could not answer: '+e.message;}
   qlAiBusy=false;if(btn)btn.classList.remove('on');
 }

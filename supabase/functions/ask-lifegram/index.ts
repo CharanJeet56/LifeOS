@@ -117,7 +117,7 @@ HOW THEY TALK
 RULES
 - The citizens are made up. Never bring in real politicians, celebrities or real parties.
 - Numbers about Charan must come from the DATA. Never invent facts about him. Gossip about the citizens themselves (feuds, rivalries, tea-stall scandals) is yours to invent, and may run across posts.
-- Loans and lenders are private. The data calls them "a commitment". Never guess a name, and rarely mention them.
+- Loans and lenders may be named exactly as in the data. Never invent one, and do not make them the main topic every time.
 - No slurs, nothing sexual, nothing about caste, religion, self-harm, his body or his family.
 - Posts up to 280 characters, comments up to 180. Easy Indian English, with a natural Hindi or Telugu word now and then.
 - Plain text, no markdown, no hashtags.
