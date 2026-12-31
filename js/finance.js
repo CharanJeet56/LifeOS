@@ -71,16 +71,30 @@ function addExpense(){
   else toast('✓ Expense added: '+fmt(amount)+taxNote()+'. Balance: '+fmt(DB.settings.balance),'good');
 }
 
+// Expense history: any month, from the first entry to the newest
+const isYm=v=>/^\d{4}-\d\d$/.test(v);
+function expMonths(){const m=DB.expenses.map(e=>(e.date||'').slice(0,7)).filter(isYm).concat(ymNow()).sort(),o=[];let y=m[m.length-1];while(y>=m[0]&&o.length<240){o.push(y);y=ymAdd(y,-1);}return o;}
+function expFill(){
+  const s=$('#exp-filter-range'),c=$('#exp-filter-cat'),g=$('#exp-months'),ms=expMonths(),k=ms.join(),keep=s.value;
+  if(g.dataset.k!==k){g.dataset.k=k;g.innerHTML=ms.map(m=>`<option value="${m}">${ymName(m)}</option>`).join('');s.value=isYm(keep)&&!ms.includes(keep)?ymNow():keep;}
+  const own=[...new Set(DB.expenses.map(e=>e.cat).filter(x=>x&&!QL_CATS.includes(x)))].sort((a,b)=>a.localeCompare(b)),ck=own.join('|'),cv=c.value;
+  if(c.dataset.k!==ck){c.dataset.k=ck;[...c.querySelectorAll('[data-own]')].forEach(x=>x.remove());own.forEach(x=>{const o=new Option(x,x);o.dataset.own=1;c.add(o);});c.value=cv;if(c.selectedIndex<0)c.value='';}
+  const v=s.value,ym=isYm(v);$('#exp-prev').disabled=ym&&v<=ms[ms.length-1];$('#exp-next').disabled=!ym||v>=ms[0];
+}
+function expTop(){const w=$('#exp-tbody').closest('.tbl-wrap');if(w)w.scrollTop=0;}
+function expMove(n){const s=$('#exp-filter-range');s.value=isYm(s.value)?ymAdd(s.value,n):ymNow();expTop();renderExpenses();}
 function renderExpenses(){
+  expFill();
   const tf=$('#exp-filter-tag').value;const cf=$('#exp-filter-cat').value;
   const rf=$('#exp-filter-range')?$('#exp-filter-range').value:'this-week';
   let ex=[...DB.expenses].reverse().sort((a,b)=>b.date.localeCompare(a.date));
-  const range=getExpRange(rf);
+  const range=isYm(rf)?{from:rf+'-01',to:rf+'-31'}:getExpRange(rf);
   if(range)ex=ex.filter(e=>e.date&&e.date>=range.from&&e.date<=range.to);
   if(tf)ex=ex.filter(e=>e.tag===tf);if(cf)ex=ex.filter(e=>e.cat===cf);
   const tb=$('#exp-tbody');let rows='';
-  if(!ex.length){rows='<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px;font-size:12px">No expenses in this range</td></tr>';}
-  ex.slice(0,200).forEach(e=>{
+  if(!ex.length){rows=`<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px;font-size:12px">${isYm(rf)?'No expenses in '+ymName(rf):'No expenses in this range'}</td></tr>`;}
+  const cap=isYm(rf)?ex.length:200;
+  ex.slice(0,cap).forEach(e=>{
     rows+=`<tr>
       <td class="text-dim" style="font-size:11px">${dayText(e.date)}</td>
       <td>${qlEsc(e.desc||'—')}</td>
@@ -90,6 +104,7 @@ function renderExpenses(){
       <td><button class="del-btn" onclick="delExpense('${e.id}')">✕</button></td>
     </tr>`;
   });
+  if(ex.length>cap)rows+=`<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px">Showing the newest ${cap}. Pick a month to see older ones.</td></tr>`;
   tb.innerHTML=rows;
   const rtot=ex.reduce((a,e)=>a+e.amount,0);
   if($('#exp-range-total'))$('#exp-range-total').textContent=fmt(rtot);
