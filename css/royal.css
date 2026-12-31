@@ -55,6 +55,8 @@ em{font-style:normal}
 .tile.ask{color:var(--amber);text-align:left;cursor:pointer;border-style:dashed!important}.tile.ask b{font-size:18px}
 .mon{display:inline-flex;align-items:center;gap:4px;color:var(--text)}.mon span{min-width:112px;text-align:center;font-weight:600}
 .mon button{width:36px;height:36px;border:0;border-radius:9px;background:var(--bg3);color:var(--text);cursor:pointer;display:grid;place-items:center}
+.mon button:disabled{opacity:.35;cursor:default}#inc-month{min-width:118px}@media(min-width:700px){#inc-month{min-width:140px}.inc-d{white-space:nowrap}}
+@media(max-width:699px){.tbl.inc-tbl{min-width:0!important;width:100%!important}.tbl.inc-tbl td,.tbl.inc-tbl th{white-space:normal!important;padding-left:0!important;padding-right:8px!important}.tbl.inc-tbl td:nth-child(3){overflow-wrap:anywhere}.tbl.inc-tbl td:last-child{white-space:nowrap!important;padding-right:0!important;text-align:right}.tbl.inc-tbl .inc-d{width:56px}}
 .mon.wide{display:flex;justify-content:space-between;margin-bottom:8px}.mon em{color:var(--amber);margin-left:8px;font-weight:500}
 .empty{text-align:center;padding:44px 20px;color:var(--text2)}.empty h3{color:var(--text);margin-bottom:4px}
 .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}

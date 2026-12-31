@@ -5,8 +5,12 @@ function setSideGoal(){const v=parseInt($('#inc-goal-input').value);if(!v){toast
 function addIncome(){
   const amount=parseFloat($('#inc-amount').value);if(!amount||amount<=0){toast('Enter valid amount','bad');return;}
   DB.income.push(moneyIn({id:uid(),date:today(),type:$('#inc-type').value,amount,note:$('#inc-note').value.trim()}));
-  saveDB();renderIncome();$('#inc-amount').value='';$('#inc-note').value='';toast('Income logged: '+fmt(amount)+(DB.settings.balance>0?'. Balance: '+fmt(DB.settings.balance):''),'good');
+  incYM=null;saveDB();renderIncome();$('#inc-amount').value='';$('#inc-note').value='';toast('Income logged: '+fmt(amount)+(DB.settings.balance>0?'. Balance: '+fmt(DB.settings.balance):''),'good');
 }
+// Income log month: null means the current month
+let incYM=null;
+const incSpan=()=>{const m=DB.income.filter(i=>/^\d{4}-\d\d/.test(i.date||'')).map(i=>i.date.slice(0,7)).concat(ymNow()).sort();return[m[0],m[m.length-1]];};
+function incMove(n){incYM=ymAdd(incYM||ymNow(),n);renderIncome();const w=$('#inc-tbody').closest('.tbl-wrap');if(w)w.scrollTop=0;}
 function renderIncome(){
   const now_=new Date();const mPfx_=now_.getFullYear()+'-'+String(now_.getMonth()+1).padStart(2,'0');
   const mi=DB.income.filter(i=>i.date&&i.date.startsWith(mPfx_));
@@ -16,8 +20,11 @@ function renderIncome(){
   const goal=DB.settings.sideGoal||10000;const pct=Math.min(100,Math.round(side/goal*100));
   $('#inc-total').textContent=fmt(total);$('#inc-salary').textContent=fmt(salary);$('#inc-side').textContent=fmt(side);
   $('#inc-goal-val').textContent=fmt(goal)+'/mo';$('#inc-goal-bar').style.width=pct+'%';
-  const tb=$('#inc-tbody');tb.innerHTML='';
-  tb.innerHTML=[...DB.income].reverse().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(i=>`<tr><td class="text-dim" style="font-size:11px">${dayText(i.date)}</td><td><span class="badge badge-${i.type==='salary'?'need':'inv'}" style="font-size:9px">${E(i.type)}</span></td><td style="font-size:12px">${E(i.note||'—')}</td><td class="text-green text-mono">${fmt(i.amount)}</td><td><button class="del-btn" onclick="delIncome('${i.id}')">✕</button></td></tr>`).join('');
+  const [lo,hi]=incSpan();let ym=incYM||ymNow();if(ym<lo)ym=lo;if(ym>hi)ym=hi;if(incYM)incYM=ym===ymNow()?null:ym;
+  const list=DB.income.filter(i=>i.date&&i.date.startsWith(ym)).reverse().sort((a,b)=>b.date.localeCompare(a.date));
+  $('#inc-month').textContent=ymName(ym);$('#inc-prev').disabled=ym<=lo;$('#inc-next').disabled=ym>=hi;
+  $('#inc-month-sum').innerHTML=list.length?`<b class="money">${fmt(list.reduce((a,i)=>a+i.amount,0))}</b> from ${list.length} ${list.length===1?'entry':'entries'}`:'';
+  $('#inc-tbody').innerHTML=list.map(i=>`<tr><td class="text-dim inc-d" style="font-size:11px">${dayText(i.date)}</td><td><span class="badge badge-${i.type==='salary'?'need':'inv'}" style="font-size:9px">${E(i.type)}</span></td><td style="font-size:12px">${E(i.note||'—')}</td><td class="text-green text-mono">${fmt(i.amount)}</td><td><button class="del-btn" onclick="delIncome('${i.id}')">✕</button></td></tr>`).join('')||`<tr><td colspan="5" class="text-dim" style="text-align:center;padding:28px 12px">No income logged in ${ymName(ym)}.</td></tr>`;
   renderFinanceSummary();
 }
 function delIncome(id){moneyOut(DB.income.find(i=>i.id===id));DB.income=DB.income.filter(i=>i.id!==id);saveDB();renderIncome();}
