@@ -65,6 +65,7 @@ function openEditor(o){
     if(x.type==='check')return`<label class="ed-check ed-full" for="${id}"><input type="checkbox" id="${id}" ${val?'checked':''}/><span>${x.label}${x.hint?`<small>${x.hint}</small>`:''}</span></label>`;
     let c;
     if(x.type==='select')c=`<select id="${id}">${x.opts.map(p=>{const[a,b]=Array.isArray(p)?p:[p,p];return`<option value="${E(a)}"${String(a)===String(val)?' selected':''}>${E(b)}</option>`;}).join('')}</select>`;
+    else if(x.type==='cat'){const own=val&&isOwn(val);c=`<select id="${id}" onchange="const o=this.nextElementSibling;o.hidden=this.value!=='Other';if(!o.hidden)o.focus()">${(x.opts||QL_CATS).map(p=>{const[a,b]=Array.isArray(p)?p:[p,p];return`<option value="${E(a)}"${a===(own?'Other':val)?' selected':''}>${E(b)}</option>`;}).join('')}</select><input id="${id}_own" class="mt8" maxlength="30" list="${id}_l" placeholder="Your own category" aria-label="Your own category" value="${own&&val!=='Other'?E(val):''}" ${own?'':'hidden'}/><datalist id="${id}_l">${customCats().filter(c=>c!=='Other').map(c=>`<option value="${E(c)}">`).join('')}</datalist>`;}
     else if(x.type==='area')c=`<textarea id="${id}" rows="${x.rows||3}" placeholder="${E(x.ph||'')}">${E(val)}</textarea>`;
     else if(x.type==='time')c=timeField(id,val,x.label);
     else if(x.type==='color')c=`<input id="${id}" type="color" value="${E(val||'#e9c46a')}"/>`;
@@ -80,6 +81,7 @@ function edSave(ev){
     let v=x.type==='check'?el.checked:el.value;
     if(x.type==='number')v=v===''?(x.def==null?0:x.def):parseFloat(v);
     if(typeof v==='string')v=v.trim();
+    if(x.type==='cat'&&v==='Other')v=ownCat($('#'+el.id+'_own').value);
     if(x.req&&!v&&v!==0){toast('Fill in: '+x.label,'bad');(el.type==='hidden'?el.nextElementSibling:el).focus();return;}
     out[x.k]=v;
   }
@@ -90,7 +92,7 @@ function edDelete(){const o=edState;closeModal();o.del();}
 
 const TAGS=['Need','Waste','Investment'];
 const COLL={ // what can be edited, and how
-  expenses:{del:'delExpense',name:'expense',re:()=>renderExpenses(),f:()=>[{k:'desc',label:'What for',req:1,full:1},{k:'amount',label:'Amount (₹)',type:'number',req:1},{k:'date',label:'Date',type:'date',req:1},{k:'cat',label:'Category',type:'select',opts:QL_CATS},{k:'tag',label:'Tag',type:'select',opts:TAGS},{k:'note',label:'Note',full:1}]},
+  expenses:{del:'delExpense',name:'expense',re:()=>renderExpenses(),f:()=>[{k:'desc',label:'What for',req:1,full:1},{k:'amount',label:'Amount (₹)',type:'number',req:1},{k:'date',label:'Date',type:'date',req:1},{k:'cat',label:'Category',type:'cat'},{k:'tag',label:'Tag',type:'select',opts:TAGS},{k:'note',label:'Note',full:1}]},
   income:{del:'delIncome',name:'income',re:()=>renderIncome(),f:()=>[{k:'amount',label:'Amount (₹)',type:'number',req:1},{k:'date',label:'Date',type:'date',req:1},{k:'type',label:'Type',type:'select',opts:[...$('#inc-type').options].map(o=>[o.value,o.text])},{k:'note',label:'Note'}]},
   tasks:{del:'delTask',name:'task',re:()=>renderTasks(),f:()=>[{k:'title',label:'Task',req:1,full:1},{k:'cat',label:'Category',type:'select',opts:[...$('#task-cat').options].map(o=>[o.value,o.text])},{k:'priority',label:'Priority',type:'select',opts:[['high','High'],['medium','Medium'],['low','Low']]},{k:'due',label:'Due',type:'date'},{k:'est',label:'Minutes needed',type:'number'},{k:'xp',label:'Points',type:'number',ph:'By priority'},{k:'notes',label:'Notes and steps',type:'area'}]},
   habits:{del:'delHabit',name:'habit',re:()=>renderHabits(),f:()=>[{k:'name',label:'Habit',req:1,full:1},{k:'goal',label:'Days a week you aim for',type:'number',def:7},{k:'when',label:'When',type:'select',opts:['Any time','Morning','Afternoon','Evening','Night']}]},

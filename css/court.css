@@ -330,3 +330,6 @@ body.kb .mm-ask{position:static}
 @media(max-width:1000px){.dz{grid-template-columns:minmax(0,1fr);gap:18px}.dz-s{border-top:1px solid var(--border);padding-top:16px}}
 @media(max-width:768px){.dz-t{font-size:20px}.dz h2{font-size:22px}.dz-l li{gap:12px}.dz-b .btn{min-height:42px}}
 @media(prefers-reduced-motion:reduce){.dz-t.wait{animation:none}}
+
+/* Your own category in the quick log */
+.ql-own{grid-column:2/4;display:grid;gap:8px}.ql-own:empty{display:none}.ql-own .ql-chips:empty{display:none}

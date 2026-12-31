@@ -236,12 +236,22 @@ function qlUpdate(){
     <input type="checkbox" ${e.on?'checked':''} aria-label="Include" onchange="qlEdit(${i},'on',this.checked)"/>
     <input value="${qlEsc(e.desc)}" aria-label="What for" onchange="qlEdit(${i},'desc',this.value)"/>
     <input class="amt" type="number" inputmode="decimal" step="any" value="${e.amount}" aria-label="Amount" onchange="qlEdit(${i},'amount',this.value)"/>
-    <div class="ql-row2"><select aria-label="Category" onchange="qlEdit(${i},'cat',this.value)">${opt(QL_CATS,e.cat)}</select>
+    <div class="ql-row2"><select aria-label="Category" onchange="qlEdit(${i},'cat',this.value)">${opt(QL_CATS,isOwn(e.cat)?'Other':e.cat)}</select>
     <select aria-label="Tag" onchange="qlEdit(${i},'tag',this.value)">${opt(QL_TAGS,e.tag)}</select>
     <input type="date" aria-label="Date" max="${today()}" value="${e.date}" onchange="qlEdit(${i},'date',this.value)"/></div>
+    <div class="ql-own">${qlOwnHTML(i)}</div>
     ${e.dup?`<div class="ql-dup">${e.dup}</div>`:''}</div>`).join('');
   qlFoot();
 }
+// Your own category, for anything under Other. The same name in different letters is the same category.
+function ownCat(v){v=qlClean(v).slice(0,30).trim();if(!v)return'Other';return[...QL_CATS,...customCats()].find(c=>c.toLowerCase()===v.toLowerCase())||v[0].toUpperCase()+v.slice(1);}
+const isOwn=c=>!QL_CATS.includes(c)||c==='Other';
+function qlOwnHTML(i){
+  const e=qlItems[i];if(!isOwn(e.cat))return'';
+  return`<input maxlength="30" autocomplete="off" enterkeyhint="done" value="${e.cat==='Other'?'':qlEsc(e.cat)}" placeholder="Your own category (optional)" aria-label="Your own category" oninput="qlOwn(${i},this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();qlSave();}"/><div class="ql-chips">${customCats().filter(c=>c!=='Other'&&!isPrivate(c)).slice(0,6).map(c=>`<button type="button" class="ql-chip${c===e.cat?' on':''}" onclick="qlOwnPick(${i},this)">${qlEsc(c)}</button>`).join('')}</div>`;
+}
+function qlOwn(i,v){const e=qlItems[i];e.cat=ownCat(v);e.sure=e.cat!=='Other';$$('.ql-own')[i].querySelectorAll('.ql-chip').forEach(b=>b.classList.toggle('on',b.textContent===e.cat));}
+function qlOwnPick(i,b){const f=$$('.ql-own')[i].querySelector('input'),on=b.classList.contains('on');f.value=on?'':b.textContent;qlOwn(i,f.value);}
 function qlFoot(){
   const on=qlItems.filter(e=>e.on&&e.amount>0),b=$('#ql-save');
   b.disabled=!on.length;
@@ -250,7 +260,7 @@ function qlFoot(){
 function qlEdit(i,k,v){
   const e=qlItems[i];if(!e)return;
   if(k==='amount')e.amount=Math.max(0,parseFloat(v)||0);else if(k==='desc')e.desc=qlClean(v)||'Expense';else if(k==='date')e.date=v||today();else e[k]=v;
-  if(k==='cat')e.sure=true;
+  if(k==='cat'){e.sure=true;const o=$$('.ql-own')[i];o.innerHTML=qlOwnHTML(i);if(v==='Other')o.querySelector('input').focus({preventScroll:true});}
   if(k==='on')$$('.ql-item')[i].classList.toggle('off',!v);
   qlFoot();
 }

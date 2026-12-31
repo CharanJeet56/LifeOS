@@ -59,7 +59,7 @@ function addExpense(){
   const tag=$('#exp-tag').value;
   const desc=$('#exp-desc').value.trim();
   let cat=$('#exp-cat').value;
-  if(cat==='Other'){cat=$('#exp-cat-other').value.trim()||'Other';}
+  if(cat==='Other'){cat=ownCat($('#exp-cat-other').value);$('#exp-cat-other').value='';}
   const expDateVal=document.getElementById('exp-date-picker')?.value||today();
   DB.expenses.push({id:uid(),date:expDateVal,amount,tag,desc,cat});
   if(DB.settings.balance>0)DB.settings.balance=Math.max(0,DB.settings.balance-amount);
