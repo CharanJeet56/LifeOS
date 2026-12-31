@@ -4,7 +4,7 @@
 function delTask(id){DB.tasks=DB.tasks.filter(t=>t.id!==id);saveDB();renderTasks();renderDashboard();}
 function addTimeBlock(){
   const start=$('#tb-start').value;const end=$('#tb-end').value;const label=$('#tb-label').value.trim();
-  if(!start||!end||!label){toast(label?'Pick both times':'Say what the time is for','bad');return;}
+  if(!start||!end||!label){toast(label?'Type both times':'Say what the time is for','bad');return;}
   if(end<=start){toast('The end must come after the start','bad');return;}
   DB.timeBlocks.push({id:uid(),date:today(),start,end,label});
   saveDB();renderTimeBlocks();$('#tb-label').value='';

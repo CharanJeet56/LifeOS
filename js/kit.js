@@ -40,20 +40,32 @@ function safeContext(){try{return JSON.parse(mask(JSON.stringify(buildMommoConte
 function toggleBlur(){const p=privacy();p.blur=!p.blur;saveDB();applyBlur();toast(p.blur?'Amounts hidden':'Amounts shown','info');}
 function applyBlur(){const b=!!privacy().blur;document.body.classList.toggle('blur-money',b);const e=$('#eye-btn');if(e){e.innerHTML=ico(b?'eye-off':'eye');e.setAttribute('aria-label',b?'Show amounts':'Hide amounts');}}
 
-// ── Time picker: always 12-hour, on every device ───────────────
+// ── Time box: type 917, 9:17, 9 or 6:30 pm. Always shown in 12-hour time ──
 // The hidden input keeps 24-hour "HH:MM", so stored data stays the same.
 const clock12=t=>ampm(toMin(clock(t))),time12=s=>/^\d{1,2}:\d\d/.test(s||'')?ampm(toMin(s)):'';
+const tpText=v=>/^\d{1,2}:\d\d/.test(v||'')?time12(v).replace(/\s*[ap]m$/i,''):'';
 function timeField(id,val='',label='Time'){
-  const m=/^\d{1,2}:\d\d/.test(val)?toMin(val):null,h=m==null?'':(Math.floor(m/60)%12||12),n=m==null?'':m%60,p=m!=null&&m>=720?'pm':'am';
-  return`<span class="tp"><input type="hidden" id="${id}" value="${E(val||'')}"/><select aria-label="${E(label)}, hour" onchange="tpSet(this)"><option value="">Hour</option>${Array.from({length:12},(_,i)=>i+1).map(x=>`<option${x===h?' selected':''}>${x}</option>`).join('')}</select><select aria-label="${E(label)}, minutes" onchange="tpSet(this)"><option value="">Min</option>${Array.from({length:60},(_,i)=>`<option value="${i}"${i===n?' selected':''}>${String(i).padStart(2,'0')}</option>`).join('')}</select><button type="button" data-p="${p}" aria-label="${E(label)}, am or pm" onclick="this.dataset.t=1;this.textContent=this.dataset.p=this.dataset.p==='am'?'pm':'am';tpSet(this)">${p}</button></span>`;
+  const p=tpText(val)&&toMin(val)>=720?'pm':'am';
+  return`<span class="tp"><input type="hidden" id="${id}" value="${E(val||'')}"/><input type="text" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="${/out|to|left|clos/i.test(label)?'6:30':'9:17'}" aria-label="${E(label)}" value="${tpText(val)}" oninput="tpSet(this)" onfocus="this.select()" onblur="tpTidy(this)"/><button type="button" tabindex="-1" data-p="${p}" aria-label="${E(label)}, am or pm" onclick="this.dataset.t=1;this.textContent=this.dataset.p=this.dataset.p==='am'?'pm':'am';tpSet(this)">${p}</button></span>`;
+}
+function tpRead(t){ // hour, minute and am or pm if he said it
+  const m=String(t).toLowerCase().trim().match(/^(\d{1,2})(?:\s*[:. ]?\s*(\d{2}))?\s*(?:([ap])\.?m?\.?)?$/);if(!m)return null;
+  const h=+m[1],n=+(m[2]||0);if(h>23||n>59)return null;return{h:h%12,n,p:m[3]?m[3]+'m':h>12?'pm':h===0?'am':''};
 }
 function tpSet(el){
-  const b=el.closest('.tp'),[i,h,m,p]=b.children;
-  if(!h.value){i.value='';m.value='';return;}
-  if(m.value==='')m.value='0';
-  if(!i.value&&!p.dataset.t)p.textContent=p.dataset.p=+h.value===12||+h.value<7?'pm':'am';   // 6 means evening, 9 means morning, until you say otherwise
-  i.value=String(+h.value%12+(p.dataset.p==='pm'?12:0)).padStart(2,'0')+':'+String(m.value).padStart(2,'0');
+  const b=el.closest('.tp'),[i,x,p]=b.children,r=tpRead(x.value);
+  b.classList.toggle('bad',!!x.value.trim()&&!r);
+  if(!r)i.value='';else{
+    if(el===x&&r.p)delete p.dataset.t;
+    if(el===x&&!p.dataset.t){  // work out am or pm: an end time comes after its start, 6 means evening, 9 means morning
+      const all=[...(b.closest('form,.tb-form')||b).querySelectorAll('.tp')],k=all.indexOf(b),end=/out|to|left|clos/i.test(x.getAttribute('aria-label')),from=end&&k>0&&/in|from/i.test(all[k-1].children[1].getAttribute('aria-label'))?all[k-1].children[0].value:'',am=r.h*60+r.n;
+      p.textContent=p.dataset.p=r.p||(from?am>toMin(from)?'am':'pm':end||r.h<7?'pm':'am');
+    }
+    i.value=String(r.h+(p.dataset.p==='pm'?12:0)).padStart(2,'0')+':'+String(r.n).padStart(2,'0');
+  }
+  i.dispatchEvent(new Event('change',{bubbles:true}));
 }
+function tpTidy(x){const i=x.previousElementSibling;if(i.value)x.value=tpText(i.value);}
 
 // ── Editor sheet ───────────────────────────────────────────────
 let edState=null;
@@ -82,6 +94,7 @@ function edSave(ev){
     if(x.type==='number')v=v===''?(x.def==null?0:x.def):parseFloat(v);
     if(typeof v==='string')v=v.trim();
     if(x.type==='cat'&&v==='Other')v=ownCat($('#'+el.id+'_own').value);
+    if(x.type==='time'&&!v&&el.nextElementSibling.value.trim()){toast('Type the time like 9:17 or 917','bad');el.nextElementSibling.focus();return;}
     if(x.req&&!v&&v!==0){toast('Fill in: '+x.label,'bad');(el.type==='hidden'?el.nextElementSibling:el).focus();return;}
     out[x.k]=v;
   }

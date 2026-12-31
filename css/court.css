@@ -302,12 +302,11 @@ body.kb .mm-ask{position:static}
 .ag-l{border-bottom:1px solid var(--border);padding:12px 0}.ag-l header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px}.ag-l p{font-size:15px;line-height:1.45;padding:2px 0}
 
 /* 12-hour time picker */
-.tp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px;width:100%}
-.tp select{min-width:0;padding-left:10px;padding-right:22px;background-position:right 8px center}
+.tp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;width:100%}
+.tp input{min-width:0;width:100%;font-variant-numeric:tabular-nums}.tp.bad input{border-color:var(--red)}
 .tp button{min-width:50px;min-height:42px;border:1px solid var(--border2,var(--border));border-radius:10px;background:var(--bg3,transparent);color:var(--amber);font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
 .tp button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .tb-form>div:nth-child(-n+2){grid-column:1/-1}
-@media(max-width:768px){.ed .form-row:has(.tp){grid-column:1/-1}}
 
 /* Mommo's desk */
 [data-dash=desk]{border-top:2px solid var(--amber)!important}

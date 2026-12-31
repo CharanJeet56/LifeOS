@@ -226,15 +226,17 @@ function renderCorpCalendar(){
 }
 function editCalDay(ds){
   const v=DB.corpAttendance[ds]||{},m=attMins(v);
-  openEditor({title:qlDay(ds),value:{type:attType(v),h:Math.floor(m/60)||'',m:m%60||'',in:v.in,out:v.out,note:v.note},fields:[{k:'type',label:'Type',type:'select',opts:[['','Not marked'],['wfo','Office'],['wfh','Home'],['leave','Leave'],['holiday','Holiday']]},{k:'note',label:'Note'},{k:'in',label:'In',type:'time'},{k:'out',label:'Out',type:'time'},{k:'h',label:'Hours',type:'number',hint:'Filled from in and out if left empty.'},{k:'m',label:'Minutes',type:'number'},{type:'html',html:`<button type="button" class="btn btn-outline btn-sm" onclick="closeModal();openDay('${ds}')">See everything from this day</button>`}],
+  openEditor({title:qlDay(ds),value:{type:attType(v),h:Math.floor(m/60)||'',m:m%60||'',in:v.in,out:v.out,note:v.note},fields:[{k:'type',label:'Type',type:'select',opts:[['','Not marked'],['wfo','Office'],['wfh','Home'],['leave','Leave'],['holiday','Holiday']]},{k:'note',label:'Note'},{k:'in',label:'In',type:'time'},{k:'out',label:'Out',type:'time'},{k:'h',label:'Hours',type:'number',hint:'Fills by itself from In and Out.'},{k:'m',label:'Minutes',type:'number'},{type:'html',html:`<button type="button" class="btn btn-outline btn-sm" onclick="closeModal();openDay('${ds}')">See everything from this day</button>`}],
     onSave:o=>{
       if(!o.type)delete DB.corpAttendance[ds];
-      else{let mins=Math.min(1440,(o.h||0)*60+(o.m||0));const moved=o.in!==(v.in||'')||o.out!==(v.out||'');  // new times change the hours, unless you typed hours too
-        if(o.in&&o.out&&(!mins||(moved&&mins===m)))mins=Math.max(0,(toMin(o.out)-toMin(o.in)+1440)%1440-(v.rest||0));
+      else{let mins=Math.min(1440,(o.h||0)*60+(o.m||0));
+        if(o.in&&o.out&&!mins)mins=Math.max(0,(toMin(o.out)-toMin(o.in)+1440)%1440-(v.rest||0));
         if(o.type!=='wfo'&&o.type!=='wfh')mins=0;
         const r={type:o.type,mins,...(v.rest?{rest:v.rest}:{})};['in','out','note'].forEach(k=>{if(o[k])r[k]=o[k];});DB.corpAttendance[ds]=r;}
       saveDB();renderCorpCalendar();renderCorpTimeline();renderShift();renderHealthScore();toast('Attendance saved','good');
     }});
+  // Hours follow In and Out while you type. You can still change them after.
+  const I=$('#ed-in'),O=$('#ed-out'),sum=()=>{if(!I.value||!O.value)return;const n=Math.max(0,(toMin(O.value)-toMin(I.value)+1440)%1440-(v.rest||0));$('#ed-h').value=Math.floor(n/60);$('#ed-m').value=n%60;};I.onchange=O.onchange=sum;
 }
 function editWorkTargets(){openEditor({title:'Work targets',value:{...workCfg().set,h:workCfg().set.dailyMins/60},fields:[{k:'h',label:'Hours in a day',type:'number',req:1},{k:'officePerWeek',label:'Office days a week',type:'number'},{k:'leaveQuota',label:'Leave days a year',type:'number'}],onSave:o=>{Object.assign(workCfg().set,{dailyMins:Math.max(60,o.h*60),officePerWeek:Math.min(7,o.officePerWeek),leaveQuota:o.leaveQuota});saveDB();renderWork();}});}
 function exportAttendance(){saveFile('attendance-'+calYear+'.csv',toCSV([['Date','Type','Hours','In','Out','Note'],...Object.entries(DB.corpAttendance).filter(([d])=>d.startsWith(String(calYear))).sort().map(([d,v])=>[d,TYPE_NAME[attType(v)]||attType(v),(attMins(v)/60).toFixed(2),time12(v.in),time12(v.out),v.note])]),'text/csv');}
