@@ -5,6 +5,7 @@
 // writes the expense or the income, and asks "what was it?" only when the name says nothing.
 // ═══════════════════════════════════════════════════════════════
 const PHONE_URL=SUPA_URL+'/functions/v1/phone-log',PHONE_WORDS='Kotak Bank A/c';
+const PHONE_ASK=`When I receive a message that contains "${PHONE_WORDS}", run immediately without asking. Get contents of the URL ${PHONE_URL} using method POST, with a JSON request body that has two text fields: key, set to PASTE-KEY-HERE, and text, set to the content of the received message. Do not show any result.`;
 let phBusy=false,phState=null,phKey='';
 // iOS may reload the app while you are in Shortcuts, so the key waits on this phone for an hour, or until it works
 try{const k=JSON.parse(localStorage.getItem('lifeos_phkey'));if(k&&Date.now()-k.t<36e5)phKey=k.k;else localStorage.removeItem('lifeos_phkey');}catch(e){}
@@ -74,19 +75,16 @@ async function phConnect(sure){
   phKeep(k);phState={made_at:new Date().toISOString()};renderPhone();
 }
 async function phOff(){try{const a=await supa.from('phone_keys').delete().neq('hash','');if(a.error)throw a.error;}catch(e){toast('Could not disconnect. Try again.','bad');return;}phKeep('');phState={};renderPhone();toast('iPhone disconnected','info');}
-async function phCopy(b,w){const t=w==='key'?phKey:w==='url'?PHONE_URL:PHONE_WORDS;try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1600);}catch(e){openModal('Copy this',`<input readonly value="${E(t)}" onfocus="this.select()" style="width:100%"/>`);}}
+async function phCopy(b,w){const t=w==='key'?phKey:PHONE_ASK;try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1600);}catch(e){openModal('Copy this',`<input readonly value="${E(t)}" onfocus="this.select()" style="width:100%"/>`);}}
 function renderPhone(){
   const el=$('#ap-phone');if(!el)return;const s=phState||{},cp=(w,t)=>`<button class="btn btn-outline btn-sm" onclick="phCopy(this,'${w}')">${t}</button>`,raw=DB.phoneRaw||[];
   const top=s.used_at?`<p class="ph-ok">${ico('check')}<span>Connected. Last heard from your iPhone ${lfTimeAgo(new Date(s.used_at).getTime())}.</span></p>`:s.made_at?'<p>Waiting to hear from your iPhone for the first time.</p>':'<p>Every Kotak message can become an expense by itself, even ₹10. You set this up once, in about five minutes, on your iPhone.</p>';
   const steps=phKey?`<ol class="ph-s">
-    <li><b>Open the Shortcuts app</b>, tap <b>Automation</b> at the bottom, then <b>+</b>, then <b>Message</b>.</li>
-    <li>Tap <b>Message Contains</b> and paste this. Leave Sender empty. ${cp('words','Copy the words')}</li>
-    <li>Choose <b>Run Immediately</b>, then tap <b>Next</b>. Pick <b>New Blank Automation</b>.</li>
-    <li>Search for <b>Get Contents of URL</b> and add it. Tap <b>URL</b> and paste the link. ${cp('url','Copy the link')}</li>
-    <li>Open the small arrow on that action. Set <b>Method</b> to <b>POST</b> and <b>Request Body</b> to <b>JSON</b>.</li>
-    <li>Tap <b>Add new field</b>, <b>Text</b>. Name it <code>key</code> and paste your key as its value. ${cp('key','Copy the key')}</li>
-    <li>Add one more <b>Text</b> field. Name it <code>text</code>. For its value choose <b>Shortcut Input</b> from the row above the keyboard.</li>
-    <li>Press <b>play</b> at the bottom once and tap <b>Allow</b>. Then tap the tick to save, and come back here. ${`<button class="btn btn-amber btn-sm" onclick="phLoad()">Check now</button>`}</li></ol><p class="text-dim text-sm">This key stays here for one hour, or until your iPhone connects. It can only drop messages in. It cannot read anything.</p>`:'';
+    <li><b>Open the Shortcuts app</b> and tap <b>+</b>. You will see a box that says <b>Describe a shortcut</b>.</li>
+    <li>Paste this description there and send it. Your iPhone builds the shortcut. ${cp('ask','Copy the description')}</li>
+    <li>Tap <b>Edit</b> and open <b>Get Contents of URL</b>. Replace <code>PASTE-KEY-HERE</code> with your key. ${cp('key','Copy the key')}</li>
+    <li>Check it: the message contains <b>${PHONE_WORDS}</b> from any sender, it runs <b>immediately</b>, Method is <b>POST</b>, Request Body is <b>JSON</b>, and <code>text</code> holds the <b>message</b>.</li>
+    <li>Press <b>play</b> once and tap <b>Allow</b>. Then come back here. <button class="btn btn-amber btn-sm" onclick="phLoad()">Check now</button></li></ol><p class="text-dim text-sm">This key stays here for one hour, or until your iPhone connects. It can only drop messages in. It cannot read anything.</p>`:'';
   el.innerHTML=`${top}${steps}<div class="flex gap8 flex-wrap mt16">${phKey?'':`<button class="btn ${s.made_at?'btn-outline':'btn-amber'}" onclick="phConnect()">${s.made_at?'Show the steps with a new key':'Connect my iPhone'}</button>`}${s.made_at?'<button class="btn btn-outline" onclick="phOff()">Disconnect</button>':''}</div>${raw.length?`<h3 class="mt16">Messages I could not read</h3>${raw.map(r=>`<div class="bill-row"><div style="flex:1" class="text-sm">${E(r.t)}</div><button class="icon-b" aria-label="Remove" onclick="DB.phoneRaw=DB.phoneRaw.filter(x=>x.id!=='${E(r.id)}');saveDB();renderPhone()">${ico('trash')}</button></div>`).join('')}`:''}`;
 }
 setInterval(phoneTick,20000);
