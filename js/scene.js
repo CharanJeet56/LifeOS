@@ -85,6 +85,7 @@ function buildStories(){
   const s=royalStats(),m=safeToSpend(),me=[],t=today(),w=n=>s.ix[dayAt(t,-n)]||{},st=lastDays(7,x=>x.st),sh=total(st,x=>x),q=questsFor(t),dn=q.filter(x=>x.ok).length;
   const add=(k,h,sub,viz,b,go,o={})=>me.push({k,h:mask(h),sub:mask(sub),viz,b,go,...o});
   add('Money',m.safe>=0?fmt(m.safe)+' is safe to spend today':'Today is '+fmt(-m.safe)+' past the line',m.spentToday?fmt(m.spentToday)+' spent so far':'Nothing logged yet today',lastDays(7,x=>x.ex),'Log an expense','openQuickLog()',{money:1});
+  const mm=memStory();if(mm)add(mm.k,mm.h,mm.sub,null,mm.b,mm.go,{money:mm.money});
   if(q.length)add('Quests',dn===q.length?'Every quest is done. The court celebrates.':dn?dn+' of '+q.length+' quests done, '+total(q.filter(x=>!x.ok),x=>x.xp)+' XP still waiting':total(q,x=>x.xp)+' XP is waiting for you today',s.next?(s.next[0]-s.xp).toLocaleString('en-IN')+' XP to '+s.next[1]:s.rank,lastDays(7,(x,d)=>questDayXP(d,x)),'See quests',"$('[data-dash=quests]').scrollIntoView({behavior:'smooth',block:'center'})");
   add('Study',sh?sh.toFixed(1)+' hours studied in seven days':'The library has been quiet for seven days',sh>=15?'Weekly goal reached':(15-sh).toFixed(1)+'h to the weekly goal',st,'Log study',"navigate('skills')");
   const wm=lastDays(7,(x,d)=>attMins(DB.corpAttendance[d])/60),ms=monthStats(ymNow());
@@ -99,7 +100,7 @@ function openPost(id){const p=DB.lifegram.posts.find(x=>x.id===id);if(p)p.open=1
 const vizHTML=v=>{if(!v||!v.some(Boolean))return'';const m=Math.max(...v),t=today();return`<div class="st-viz" aria-hidden="true">${v.map((x,i)=>`<i style="--h:${Math.max(4,x/m*100)}%;--d:${i*60}ms"><em>${new Date(dayAt(t,i-6)+'T12:00').toLocaleDateString('en-IN',{weekday:'narrow'})}</em></i>`).join('')}</div>`;};
 function showStory(i,user){
   if(!stL.length)return;stI=(i+stL.length)%stL.length;const s=stL[stI],e=$('#st-story');stAt=performance.now();
-  e.innerHTML=`<div class="st-in${s.h.length>70?' long':''}"><div class="st-k">${s.by?lgFace(s.by,'sm'):ico({Money:'wallet',Quests:'crown',Study:'graduation-cap',Work:'building-2'}[s.k]||'sparkles')}<span>${E(s.k)}</span></div><h2 class="${s.money?'money':''}">${E(s.h)}</h2><p class="${s.money?'money':''}">${E(s.sub||'')}</p>${vizHTML(s.viz)}<button class="btn btn-amber" id="st-go">${E(s.b)}</button></div>`;
+  e.innerHTML=`<div class="st-in${s.h.length>70?' long':''}"><div class="st-k">${s.by?lgFace(s.by,'sm'):ico({Money:'wallet',Quests:'crown',Study:'graduation-cap',Work:'building-2','On this day':'bookmark'}[s.k]||'sparkles')}<span>${E(s.k)}</span></div><h2 class="${s.money?'money':''}">${E(s.h)}</h2><p class="${s.money?'money':''}">${E(s.sub||'')}</p>${vizHTML(s.viz)}<button class="btn btn-amber" id="st-go">${E(s.b)}</button></div>`;
   $('#st-go').onclick=()=>new Function(s.go)();
   $('#st-seg').innerHTML=stL.map((x,j)=>`<button aria-label="Story ${j+1} of ${stL.length}" class="${j<stI?'past':j===stI?'on':''}" onclick="showStory(${j},1)"><i></i></button>`).join('');
 }

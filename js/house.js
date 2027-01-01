@@ -13,7 +13,7 @@ const monthName=ym=>new Date(ym+'-15T12:00').toLocaleDateString('en-IN',{month:'
 function houseSetup(w){w.cases=w.cases||[];w.budgets=w.budgets||[];}
 
 // ── Court ──────────────────────────────────────────────────────
-const openCases=()=>lgWorld().cases.filter(c=>['plea','trial','verdict','serving'].includes(c.st));
+const openCases=()=>lgWorld().cases.filter(c=>['plea','trial','verdict','serving','order'].includes(c.st));
 function openCase(law){
   const w=lgWorld();if(!lgActive().length)return;
   if(w.cases.some(c=>c.law===law.id&&['plea','trial'].includes(c.st)))return;
@@ -22,6 +22,7 @@ function openCase(law){
 }
 const fineFor=c=>Math.min(FINE_MAX,FINE_MIN+20*(c.n||0));
 const PLEAS=['I forgot, honestly','I had no other choice','I was tired and gave up','I did it on purpose, sorry'];
+const pleasOf=c=>c.law===HR?HR_PLEAS:PLEAS;
 const REAL=/\b(sick|ill|fever|hospital|accident|died|death|funeral|passed away|depress\w*|emergency|panic|anxiety)\b/i;
 function localTrial(c){
   if(REAL.test(c.plea||''))return{attack:'No questions from my side. Life comes first.',defence:'He needs rest, not a trial.',verdict:'free',words:'Case closed. Take care of yourself first. The law can wait.'};
@@ -29,12 +30,13 @@ function localTrial(c){
   return{attack:'He made this law himself. Then he broke it himself. '+(c.n?'This is time number '+(c.n+1)+'. We are cooked.':'The proof is in 4K.'),defence:c.plea?'He told the truth in front of everyone. That takes guts, no cap.':'He did not come today, but he is trying. Look at the full picture.',verdict:warn?'warning':'guilty',words:warn?'First time, and he was honest. Only a warning. Do not make me regret this.':'Guilty. Small fine, big lesson. Drink some chai and start again.'};
 }
 function courtPlea(id){const c=lgWorld().cases.find(x=>x.id===id),i=$('#plea-'+id);if(!c||c.st!=='plea')return;const t=(i?i.value:'').trim();if(!t){toast('Say something for yourself first','bad');if(i)i.focus();return;}c.plea=t.slice(0,300);courtTrial(id);}
-function pleaPick(id,n){const i=$('#plea-'+id);i.value=PLEAS[n];i.focus({preventScroll:true});}
+function pleaPick(id,n){const i=$('#plea-'+id);i.value=pleasOf(lgWorld().cases.find(c=>c.id===id)||{})[n];i.focus({preventScroll:true});}
 async function courtTrial(id,absent){
   let c=lgWorld().cases.find(x=>x.id===id);if(!c||c.st!=='plea')return;c.st='trial';saveDB();renderLifeGram();let d=null;
-  if(!absent&&!REAL.test(c.plea||''))try{d=await lgCall({mode:'trial',trial:{law:c.text,plea:c.plea||'',timesBrokenBefore:c.n||0,attacker:c.attacker,defender:c.defender,judge:c.judge}});if(d.error||!d.words)d=null;}catch(e){d=null;}
-  c=lgWorld().cases.find(x=>x.id===id);if(!c||c.st!=='trial')return;const r=d||localTrial(c),ok=t=>plain(lgClean(t||'')).slice(0,320);
+  if(!absent&&!REAL.test(c.plea||''))try{d=await lgCall({mode:'trial',trial:{law:c.text+(c.law===HR?'. He stayed too long on '+c.days.length+' office days in a row: '+c.list+'. The judge does not fine him, she orders him to go home on time':''),plea:c.plea||'',timesBrokenBefore:c.n||0,attacker:c.attacker,defender:c.defender,judge:c.judge}});if(d.error||!d.words)d=null;}catch(e){d=null;}
+  c=lgWorld().cases.find(x=>x.id===id);if(!c||c.st!=='trial')return;const r=d||(c.law===HR?hrTrial(c):localTrial(c)),ok=t=>plain(lgClean(t||'')).slice(0,320);
   c.attack=ok(r.attack);c.defence=ok(r.defence);c.words=ok(r.words);c.verdict=['guilty','warning','free'].includes(r.verdict)?r.verdict:'guilty';
+  if(c.law===HR){hrVerdict(c);c.fresh=1;saveDB();renderLifeGram();delete c.fresh;return;}
   c.fine=c.verdict==='guilty'?fineFor(c):0;c.st=c.verdict==='guilty'?'verdict':'result';c.until=dayAt(today(),COURT_DAYS);
   const V={guilty:'GUILTY. Fine '+fmt(c.fine)+'.',warning:'Only a warning this time.',free:'He walks free.'};
   if(c.verdict!=='free')lgAdd([lgSay(lgReporter(),'news','Court update. The law "'+c.text+'" was broken. '+V[c.verdict],{comments:[lgComment({author:c.attacker,text:c.attack}),lgComment({author:c.defender,text:c.defence}),lgComment({author:c.judge,text:c.words})].filter(Boolean)})]);
@@ -72,18 +74,19 @@ const trialSince={};const lgBusyTrial=c=>{const n=Date.now();trialSince[c.id]=tr
 const gavel=(hit)=>`<svg class="gavel${hit?' hit':''}" viewBox="0 0 120 90" aria-hidden="true"><rect class="gv-b" x="14" y="74" width="60" height="10" rx="4"/><g class="gv-h"><rect x="50" y="36" width="66" height="9" rx="4.5"/><rect x="28" y="20" width="32" height="42" rx="5"/><rect class="gv-r" x="24" y="24" width="40" height="7" rx="3"/><rect class="gv-r" x="24" y="51" width="40" height="7" rx="3"/></g></svg>`;
 function renderCourt(){
   const typed={};$$('#lg-court textarea').forEach(x=>typed[x.id]=x.value);
-  const w=lgWorld(),now=w.cases.filter(c=>c.st!=='closed'),old=w.cases.filter(c=>c.st==='closed'),V={guilty:['Guilty','var(--red)'],warning:['Warning','var(--amber)'],free:['Free to go','var(--green)']};
+  const w=lgWorld(),now=w.cases.filter(c=>c.st!=='closed'),old=w.cases.filter(c=>c.st==='closed'),V={guilty:['Guilty','var(--red)'],warning:['Warning','var(--amber)'],free:['Free to go','var(--green)'],order:['Went home on time','var(--green)']};
   const said=(id,side,t)=>t?`<div class="say ${side}">${lgFace(id)}<div><b>${E(nameOf(id))}</b><small>${side==='att'?'Against you':side==='def'?'On your side':'Judge'}</small><p>${E(t)}</p></div></div>`:'';
-  const card=c=>`<section class="card case ${c.st}"><header>${gavel(c.fresh)}<div><h2>Broken law: ${E(plain(c.text))}</h2><p class="text-dim">${c.n?'Broken '+(c.n+1)+' times now. ':'First time in court. '}${c.st==='plea'?'Speak before '+qlDay(c.by)+' ends, or they decide without you.':''}</p></div></header>
-    ${c.st==='plea'?`<label for="plea-${c.id}">What happened?</label><textarea id="plea-${c.id}" rows="2" maxlength="300" placeholder="Tell the judge the truth"></textarea><div class="ql-chips scroll mt8">${PLEAS.map((p,i)=>`<button class="ql-chip" onclick="pleaPick('${c.id}',${i})">${p}</button>`).join('')}</div><button class="btn btn-amber mt16" onclick="courtPlea('${c.id}')">Start the trial</button>`:''}
+  const card=c=>`<section class="card case ${c.st}"><header>${gavel(c.fresh)}<div><h2>${c.law===HR?'You stay in office too long':'Broken law: '+E(plain(c.text))}</h2><p class="text-dim">${c.law===HR?c.list+' on '+c.days.length+' office days in a row. ':c.n?'Broken '+(c.n+1)+' times now. ':'First time in court. '}${c.st==='plea'?'Speak before '+qlDay(c.by)+' ends, or they decide without you.':''}</p></div></header>
+    ${c.st==='plea'?`<label for="plea-${c.id}">What happened?</label><textarea id="plea-${c.id}" rows="2" maxlength="300" placeholder="Tell the judge the truth"></textarea><div class="ql-chips scroll mt8">${pleasOf(c).map((p,i)=>`<button class="ql-chip" onclick="pleaPick('${c.id}',${i})">${p}</button>`).join('')}</div><button class="btn btn-amber mt16" onclick="courtPlea('${c.id}')">Start the trial</button>`:''}
     ${c.st==='trial'?'<p class="in-session">The court is in session…</p>':''}
     ${c.plea&&c.st!=='plea'?`<div class="say you">${lgFace('user')}<div><b>You</b><p>${E(c.plea)}</p></div></div>`:''}
-    ${['verdict','serving','result'].includes(c.st)?said(c.attacker,'att',c.attack)+said(c.defender,'def',c.defence)+said(c.judge,'jud',c.words):''}
+    ${['verdict','serving','result','order'].includes(c.st)?said(c.attacker,'att',c.attack)+said(c.defender,'def',c.defence)+said(c.judge,'jud',c.words):''}
     ${c.st==='verdict'?`<div class="verdict"><b>Guilty</b><span>Fine <strong class="money">${fmt(c.fine)}</strong>${c.appeal?', jury voted '+c.appeal.yes+' to '+c.appeal.no:''}. Choose before ${qlDay(c.until)} ends.</span></div><div class="flex gap8 flex-wrap"><button class="btn btn-amber" onclick="courtPay('${c.id}')">Pay to the purse</button><button class="btn btn-outline" onclick="courtServe('${c.id}')">Do a task instead</button>${c.appeal?'':`<button class="btn btn-outline" onclick="courtAppeal('${c.id}')">Appeal</button>`}</div>`:''}
+    ${c.st==='order'?hrOrderHTML(c):''}
     ${c.st==='result'?`<div class="verdict ${c.verdict}"><b>${V[c.verdict][0]}</b><span>No fine this time.</span></div><button class="btn btn-amber" onclick="courtClose('${c.id}')">Thanks, judge</button>`:''}
     ${c.st==='serving'?`<div class="verdict"><b>Serving</b><span>${E((DB.tasks.find(x=>x.id===c.task)||{title:'Task removed'}).title.replace('Court order: ',''))}, due ${qlDay(c.until).toLowerCase()}.</span></div><div class="flex gap8 flex-wrap"><button class="btn btn-amber" onclick="navigate('tasks')">Open tasks</button><button class="btn btn-outline" onclick="courtPay('${c.id}')">Pay ${fmt(c.fine)} instead</button></div>`:''}</section>`;
-  $('#lg-court').innerHTML=(now.map(card).join('')||`<section class="card case none">${gavel()}<div><h2>No case today</h2><p class="text-dim">Break a law and you will be standing here. Fines go to your own purse.</p></div></section>`)
-    +`<section class="card"><div class="sec-head">Old cases</div>${old.length?old.slice(0,20).map(c=>`<div class="bill-row"><span style="flex:1"><b>${E(plain(c.text))}</b><small class="text-dim" style="display:block">${qlDay(c.end||c.at)}${c.how==='served'?', task done':c.how==='missed'?', task missed, '+fmt(c.fine)+' paid':c.how==='paid'?', '+fmt(c.fine)+' paid':''}</small></span><em style="font-style:normal;font-weight:650;color:${V[c.verdict][1]}">${V[c.verdict][0]}</em><button class="icon-b" aria-label="Remove case" onclick="courtDrop('${c.id}')">${ico('trash')}</button></div>`).join(''):'<p class="text-dim">A clean record. Slay.</p>'}</section>`;
+  $('#lg-court').innerHTML=hrBanner()+(now.map(card).join('')||`<section class="card case none">${gavel()}<div><h2>No case today</h2><p class="text-dim">Break a law and you will be standing here. Fines go to your own purse.</p></div></section>`)
+    +hrWatch()+`<section class="card"><div class="sec-head">Old cases</div>${old.length?old.slice(0,20).map(c=>`<div class="bill-row"><span style="flex:1"><b>${E(plain(c.text))}</b><small class="text-dim" style="display:block">${qlDay(c.end||c.at)}${c.how==='served'?', task done':c.how==='missed'?', task missed, '+fmt(c.fine)+' paid':c.how==='paid'?', '+fmt(c.fine)+' paid':''}</small></span><em style="font-style:normal;font-weight:650;color:${V[c.verdict][1]}">${V[c.verdict][0]}</em><button class="icon-b" aria-label="Remove case" onclick="courtDrop('${c.id}')">${ico('trash')}</button></div>`).join(''):'<p class="text-dim">A clean record. Slay.</p>'}</section>`;
   Object.entries(typed).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.value=v;});
 }
 
@@ -178,8 +181,9 @@ function protestBanner(){
 }
 
 // ── Clock and briefing ─────────────────────────────────────────
-function houseTick(){const w=lgWorld(),a=courtTick(w),b=budgetTick(w),c=protestTick(w);if(a||b||c){saveDB();if($('#page-lifegram.active')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))renderLifeGram();}}
+function houseTick(){const w=lgWorld(),a=courtTick(w),b=budgetTick(w),c=protestTick(w),d=hrTick(w);if(a||b||c||d){saveDB();if($('#page-lifegram.active')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))renderLifeGram();}}
 function houseBrief(){
   const w=lgWorld(),c=w.cases[0],b=budFor(ymNow())||budFor(budNextYm()),i=idleInfo();
-  return{court:c?{law:plain(c.text),stage:c.st,verdict:c.verdict||'none yet'}:null,budget:b?{month:monthName(b.ym),total:budTotal(b),status:b.st}:null,protest:w.protest&&i?{about:'tax money not used',amount:i.left,days:i.days,promisedDate:w.protest.promise||null}:null};
+  const hr=hrCfg(w),hn=hr.on?hrRuns(hr.lim).now.length:0;
+  return{...(hn>1?{longOfficeDaysInARow:hn}:{}),court:c?{law:plain(c.text),stage:c.st,verdict:c.verdict||'none yet'}:null,budget:b?{month:monthName(b.ym),total:budTotal(b),status:b.st}:null,protest:w.protest&&i?{about:'tax money not used',amount:i.left,days:i.days,promisedDate:w.protest.promise||null}:null};
 }

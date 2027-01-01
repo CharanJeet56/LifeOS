@@ -53,8 +53,6 @@ function moneyFacts(){
   if(wa.length>=5)add(4,{id:'wd',k:'Pattern spotted',c:'indigo',big:DAYS7[wa[0][1]],h:'is the day your money runs',sub:fmt(Math.round(wa[0][0]))+' on average. '+DAYS7[wa[wa.length-1][1]]+' is the calm one, '+fmt(Math.round(wa[wa.length-1][0]))+'.',money:1});
   const lm=ymAdd(ymNow(),-1),dd=t.slice(8),lastL=DB.expenses.filter(e=>e.date&&e.date.startsWith(lm)&&e.date.slice(8)<=dd&&!lkLoan(e)),nowL=DB.expenses.filter(e=>e.date&&e.date.startsWith(ymNow())&&e.date<=t&&!lkLoan(e));
   if(new Set(lastL.map(e=>e.date)).size>=5&&nowL.length){const a=total(lastL),b=total(nowL);add(5.5,{id:'ghost',k:'Race against last month',c:b<=a?'teal':'rani',big:fmt(Math.round(Math.abs(a-b))),h:b<=a?'You are beating last month’s Charan':'Last month’s Charan is ahead of you',sub:'By this date you had spent '+fmt(Math.round(a))+' then and '+fmt(Math.round(b))+' now.',money:1});}
-  const y=[365,180,90,30].map(n=>[n,dayAt(t,-n)]).find(([n,d])=>ix[d]&&ix[d].n);
-  if(y){const l=DB.expenses.filter(e=>e.date===y[1]&&!lkLoan(e)).sort((a,b)=>b.amount-a.amount);if(l.length)add(5,{id:'mem',k:'On this day',c:'violet',big:y[0]===365?'A year ago':y[0]+' days ago',h:'You spent '+fmt(total(l))+' on '+l.length+' thing'+(l.length>1?'s':''),sub:'The biggest was '+lowName(l[0].desc||l[0].cat)+', '+fmt(l[0].amount)+'.',b:'Open that day',go:`openDay('${y[1]}')`,money:1});}
   if(logged.length>=20)add(2,{id:'all',k:'Since day one',c:'indigo',big:DB.expenses.length.toLocaleString('en-IN'),h:'expenses in your book',sub:'The first one is from '+qlDay(logged[0])+(logged[0].slice(0,4)!==t.slice(0,4)?' '+logged[0].slice(0,4):'')+'.'});
   return o.map(x=>({b:'Open spending',go:fin,...x})).sort((a,b)=>b.w-a.w);
 }
