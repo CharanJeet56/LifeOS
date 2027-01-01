@@ -65,6 +65,7 @@ function nextMoves(){
   if(w&&w.cases){const hr=openCases().find(x=>x.st==='order');if(hr&&wd&&(DB.shift||attType(DB.corpAttendance[t])==='wfo'))add(88,'shield','Court order: go home on time','Leave by '+hrLeaveBy()+' today','See the order',"lgTab='court';navigate('lifegram')");const c=openCases().find(x=>x.st==='plea'||x.st==='verdict');if(c)add(74,'shield',c.st==='plea'?'You have a court date':'The judge is waiting',c.st==='plea'?'Tell your side before '+qlDay(c.by)+' ends':'Pay '+fmt(c.fine)+' or do a task','Go to court',"lgTab='court';navigate('lifegram')");}
   if(w&&w.budgets){const b=budFor(budNextYm());if(b&&b.st!=='passed')add(66,'wallet',monthName(b.ym)+' budget needs a vote',fmt(budTotal(b))+' for the month','Open budget',"lgTab='gov';navigate('lifegram')");}
   if(w&&w.protest&&!w.protest.promise)add(64,'flame','People are protesting','The tax money is not being used','See why',"lgTab='gov';navigate('lifegram')");
+  const ow=spOpen().filter(s=>daysBetween(s.date,t)>=3);if(ow.length)add(57,'hand-coins','Collect '+fmt(total(ow))+' from friends',[...new Set(ow.map(s=>s.reason).filter(Boolean))].slice(0,3).join(', ')||ow.length+' not paid yet','See who',"navigate('income');$('#split-board').scrollIntoView({block:'center'})");
   if(w&&w.purse&&purseIn()>w.purse.moved)add(58,'hand-coins','Move '+fmt(purseIn()-w.purse.moved)+' tax to the purse','Keep it in a separate account','Open purse',"lgTab='gov';navigate('lifegram')");
   return o.sort((a,b)=>b.p-a.p).slice(0,3);
 }

@@ -31,8 +31,8 @@ function phOut(r){
 }
 function phIn(r){
   const id='sms-'+r.id,d=phDate(r),amt=+r.amount;if(DB.income.some(i=>i.id===id||(r.ref&&i.ref===r.ref)))return null;
-  const twin=DB.income.find(i=>!i.ref&&Math.abs(i.amount-amt)<.005&&Math.abs(daysBetween(i.date,d))<=(i.auto?4:0));if(twin){twin.ref=r.ref||id;return{joined:1};}
-  const i=moneyIn({id,date:d,type:'other',amount:amt,note:phName(r.who)||'Money received',ref:r.ref||id,ask:1});DB.income.push(i);return i;
+  const twin=DB.income.find(i=>!i.ref&&Math.abs(i.amount-amt)<.005&&Math.abs(daysBetween(i.date,d))<=(i.auto?4:i.type==='split'?3:0));if(twin){twin.ref=r.ref||id;return{joined:1};}
+  const i=moneyIn({id,date:d,type:'other',amount:amt,note:phName(r.who)||'Money received',ref:r.ref||id,who:r.who||'',ask:1});DB.income.push(i);const m=spAuto(i,i.who);return m?{back:m,amount:amt}:i;
 }
 async function phoneTick(){
   if(phBusy||!booted||!cloudLoaded||document.hidden||!supa||pushing||midTyping())return;phBusy=true;
@@ -44,7 +44,9 @@ async function phoneTick(){
     if(e2||!l||!l.length){phBusy=false;return;}
     const o=[],i=[];let raw=0;l.sort((a,b)=>a.at<b.at?-1:1).forEach(r=>{if(r.kind==='raw'){raw++;DB.phoneRaw=[{id:r.id,t:r.raw,at:r.at},...(DB.phoneRaw||[])].slice(0,10);return;}const x=r.kind==='out'?phOut(r):phIn(r);if(x&&!x.joined)(r.kind==='out'?o:i).push(x);});
     saveDB();qlRefresh();if($('#page-income.active'))renderIncome();renderPhone();
-    if(o.length||i.length)toast([o.length?(o.length===1?o[0].desc+' '+fmt(o[0].amount):o.length+' payments, '+fmt(total(o))):'',i.length?fmt(total(i))+' received':''].filter(Boolean).join(' and ')+' logged from your bank','good');
+    const bk=i.filter(x=>x.back);if($('#split-board'))renderSplits();if(bk.length&&bk.length===i.length&&!o.length)toast(bk.length===1?bk[0].back:bk.length+' friends paid you back, '+fmt(total(bk)),'good');
+    else if(o.length||i.length)toast([o.length?(o.length===1?o[0].desc+' '+fmt(o[0].amount):o.length+' payments, '+fmt(total(o))):'',i.length?fmt(total(i))+' received':''].filter(Boolean).join(' and ')+' logged from your bank','good');
+    if(o.length===1&&!i.length)spToast(o[0].id);
     else if(raw)toast('A bank message needs a look. Open Autopilot.','info');
   }catch(e){console.warn('Phone inbox:',e.message);}
   phBusy=false;
@@ -55,15 +57,15 @@ const PH_IN=[['teaching','Teaching'],['split','Split back'],['salary','Salary'],
 function renderPhoneAsk(){
   const el=$('#ph-ask');if(!el)return;const l=phAsk(),on=document.activeElement;if(el.contains(on)&&on.tagName==='INPUT'&&on.value)return;el.hidden=!l.length;if(!l.length){el.innerHTML='';return;}
   el.innerHTML=`<div class="dash-head"><h2>What was it?</h2><span class="text-dim">${l.length} from your bank</span></div><p class="text-dim text-sm">Already logged. A name helps the app learn.</p>${l.slice(0,3).map(x=>{
-    if(x.i)return`<div class="ph-q"><p><b class="money">${fmt(x.i.amount)}</b> came from <b>${E(mask(x.i.note))}</b>, ${qlDay(x.d).toLowerCase()}</p><div class="ql-chips">${PH_IN.map(([k,n])=>`<button class="ql-chip" onclick="phInSave('${E(x.i.id)}','${k}')">${n}</button>`).join('')}<button class="ql-chip" onclick="phInDrop('${E(x.i.id)}')">Not income</button></div></div>`;
-    const k=phKnows(x.e.payee);return`<form class="ph-q" onsubmit="event.preventDefault();phSave('${E(x.e.id)}',this.q.value)"><p><b class="money">${fmt(x.e.amount)}</b> to <b>${E(mask(x.e.desc))}</b>, ${qlDay(x.d).toLowerCase()}</p><div class="ph-f"><input name="q" aria-label="What was ${fmt(x.e.amount)} for?" placeholder="tea, dinner, gift…" maxlength="60" autocomplete="off"/><button class="btn btn-amber btn-sm">Save</button></div><div class="ql-chips">${k?`<button type="button" class="ql-chip" onclick="phSave('${E(x.e.id)}',this.textContent)">${E(k.desc)}</button>`:''}<button type="button" class="ql-chip" onclick="phSave('${E(x.e.id)}','')">Keep as it is</button></div></form>`;}).join('')}${l.length>3?`<p class="text-dim text-sm">${l.length-3} more after these.</p>`:''}`;
+    if(x.i)return`<div class="ph-q"><p><b class="money">${fmt(x.i.amount)}</b> came from <b>${E(mask(x.i.note))}</b>, ${qlDay(x.d).toLowerCase()}</p><div class="ql-chips">${spChips(x.i)}${PH_IN.map(([k,n])=>`<button class="ql-chip" onclick="phInSave('${E(x.i.id)}','${k}')">${n}</button>`).join('')}<button class="ql-chip" onclick="phInDrop('${E(x.i.id)}')">Not income</button></div></div>`;
+    const k=phKnows(x.e.payee);return`<form class="ph-q" onsubmit="event.preventDefault();phSave('${E(x.e.id)}',this.q.value)"><p><b class="money">${fmt(x.e.amount)}</b> to <b>${E(mask(x.e.desc))}</b>, ${qlDay(x.d).toLowerCase()}</p><div class="ph-f"><input name="q" aria-label="What was ${fmt(x.e.amount)} for?" placeholder="tea, dinner, gift…" maxlength="60" autocomplete="off"/><button class="btn btn-amber btn-sm">Save</button></div><div class="ql-chips">${k?`<button type="button" class="ql-chip" onclick="phSave('${E(x.e.id)}',this.textContent)">${E(k.desc)}</button>`:''}<button type="button" class="ql-chip" onclick="phSave('${E(x.e.id)}','')">Keep as it is</button><button type="button" class="ql-chip" onclick="splitOpen('${E(x.e.id)}')">Split</button></div></form>`;}).join('')}${l.length>3?`<p class="text-dim text-sm">${l.length-3} more after these.</p>`:''}`;
 }
-function phSave(id,t){const e=DB.expenses.find(x=>x.id===id);if(!e)return;t=qlClean(t);delete e.ask;if(t){const g=qlGuess(t),k=phKnows(e.payee);e.desc=t[0].toUpperCase()+t.slice(1);e.named=1;const s=k&&k.desc.toLowerCase()===t.toLowerCase()?k:g;e.cat=s.cat;e.tag=s.tag||'Need';}if(document.activeElement)document.activeElement.blur();saveDB();qlRefresh();if(t&&e.cat==='Other')qlAiSort([{id:e.id,desc:e.desc,cat:e.cat}]);}
+function phSave(id,t){const e=DB.expenses.find(x=>x.id===id);if(!e)return;const sp=spText(qlClean(t));t=sp.t;delete e.ask;if(t){const g=qlGuess(t),k=phKnows(e.payee);e.desc=t[0].toUpperCase()+t.slice(1);e.named=1;const s=k&&k.desc.toLowerCase()===t.toLowerCase()?k:g;e.cat=s.cat;e.tag=s.tag||'Need';}if(sp.n)spQuick(id,sp.n);if(document.activeElement)document.activeElement.blur();saveDB();qlRefresh();if(t&&e.cat==='Other')qlAiSort([{id:e.id,desc:e.desc,cat:e.cat}]);}
 function phInSave(id,k){const i=DB.income.find(x=>x.id===id);if(!i)return;i.type=k;delete i.ask;saveDB();renderDashboard();toast('Saved','good');}
 function phInDrop(id){const n=DB.income.findIndex(x=>x.id===id),i=DB.income[n];if(!i)return;DB.income.splice(n,1);saveDB();renderDashboard();undoBar('Removed from income',()=>{DB.income.splice(n,0,i);saveDB();renderDashboard();});}
 // Typed right after the bank message arrived: name that one instead of adding a second
 function phTyped(list){
-  const used=new Set();return list.filter(x=>{if(x.ref||x.auto)return true;const e=DB.expenses.find(y=>String(y.id).startsWith('sms-')&&!y.named&&!used.has(y.id)&&y.date===x.date&&Math.abs(y.amount-x.amount)<.005);if(!e)return true;used.add(e.id);if(!/^expense$/i.test(x.desc)){e.desc=x.desc;e.cat=x.cat;e.tag=x.tag;e.named=1;}delete e.ask;return false;});
+  const used=new Set();return list.filter(x=>{if(x.ref||x.auto)return true;const e=DB.expenses.find(y=>String(y.id).startsWith('sms-')&&!y.named&&!used.has(y.id)&&y.date===x.date&&Math.abs(y.amount-x.amount)<.005);if(!e)return true;used.add(e.id);if(!/^expense$/i.test(x.desc)){e.desc=x.desc;e.cat=x.cat;e.tag=x.tag;e.named=1;}delete e.ask;if(x.split)spQuick(e.id,x.split);return false;});
 }
 // ── Connecting the iPhone ──────────────────────────────────────
 async function phLoad(){if(!supa||!cloudLoaded)return;try{const{data,error}=await supa.from('phone_keys').select('made_at,used_at');if(!error){phState=(data||[]).sort((a,b)=>a.made_at<b.made_at?1:-1)[0]||{};if(phState.used_at||!phState.made_at)phKeep('');renderPhone();}}catch(e){}}

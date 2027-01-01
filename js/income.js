@@ -27,32 +27,12 @@ function renderIncome(){
   $('#inc-tbody').innerHTML=list.map(i=>`<tr><td class="text-dim inc-d" style="font-size:11px">${dayText(i.date)}</td><td><span class="badge badge-${i.type==='salary'?'need':'inv'}" style="font-size:9px">${E(i.type)}</span></td><td style="font-size:12px">${E(i.note||'—')}</td><td class="text-green text-mono">${fmt(i.amount)}</td><td><button class="del-btn" onclick="delIncome('${i.id}')">✕</button></td></tr>`).join('')||`<tr><td colspan="5" class="text-dim" style="text-align:center;padding:28px 12px">No income logged in ${ymName(ym)}.</td></tr>`;
   renderFinanceSummary();
 }
-function delIncome(id){moneyOut(DB.income.find(i=>i.id===id));DB.income=DB.income.filter(i=>i.id!==id);saveDB();renderIncome();}
+function delIncome(id){moneyOut(DB.income.find(i=>i.id===id));DB.income=DB.income.filter(i=>i.id!==id);spIncomeGone(id);saveDB();renderIncome();renderSplits();}
 function addSplit(){
   const person=$('#split-person').value.trim();const amount=parseFloat($('#split-amount').value);const reason=$('#split-reason').value.trim();
   if(!person||!amount){toast('Enter person and amount','bad');return;}
   DB.splits.push({id:uid(),person,amount,reason,date:today(),received:false});
   saveDB();renderSplits();$('#split-person').value='';$('#split-amount').value='';$('#split-reason').value='';toast('Split added: '+person+' owes '+fmt(amount),'good');
-}
-function renderSplits(){
-  const tb=$('#splits-tbody');if(!tb)return;tb.innerHTML='';
-  const outstanding=DB.splits.filter(s=>!s.received).reduce((a,s)=>a+s.amount,0);
-  const tot=$('#splits-total');if(tot)tot.textContent=fmt(outstanding);
-  [...DB.splits].reverse().forEach(s=>{
-    tb.innerHTML+=`<tr style="${s.received?'opacity:.5':''}">
-      <td><strong style="font-size:12px">${E(s.person)}</strong></td>
-      <td class="text-mono ${s.received?'text-green':'text-amber'}">${fmt(s.amount)}</td>
-      <td style="font-size:12px">${E(s.reason||'—')}</td>
-      <td class="text-dim" style="font-size:11px">${dayText(s.date)}</td>
-      <td>${s.received?'<span class="badge badge-done" style="font-size:9px">Received</span>':`<button class="btn btn-green btn-xs" onclick="markSplitReceived('${s.id}')">Mark Received</button>`}</td>
-      <td><button class="del-btn" onclick="delSplit('${s.id}')">✕</button></td></tr>`;
-  });
-}
-function markSplitReceived(id){
-  const s=DB.splits.find(x=>x.id===id);if(!s)return;
-  s.received=true;s.receivedDate=today();
-  DB.income.push(moneyIn({id:uid(),date:today(),type:'split',amount:s.amount,note:'Received from '+s.person+(s.reason?': '+s.reason:'')}));
-  saveDB();renderSplits();renderIncome();toast('💰 Received '+fmt(s.amount)+' from '+s.person,'good');
 }
 function delSplit(id){DB.splits=DB.splits.filter(s=>s.id!==id);saveDB();renderSplits();}
 let pendingLessons=[];

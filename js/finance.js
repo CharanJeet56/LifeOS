@@ -97,11 +97,11 @@ function renderExpenses(){
   ex.slice(0,cap).forEach(e=>{
     rows+=`<tr>
       <td class="text-dim" style="font-size:11px">${dayText(e.date)}</td>
-      <td>${qlEsc(e.desc||'—')}</td>
+      <td>${qlEsc(e.desc||'—')}${spTag(e)}</td>
       <td class="text-dim" style="font-size:11px">${qlEsc(e.cat)}</td>
       <td><span class="badge badge-${e.tag==='Need'?'need':e.tag==='Waste'?'waste':'inv'}">${e.tag}</span></td>
       <td class="text-mono">${fmt(e.amount)}</td>
-      <td><button class="del-btn" onclick="delExpense('${e.id}')">✕</button></td>
+      <td><button class="del-btn sp-btn" data-ed="1" aria-label="Split" onclick="splitOpen('${e.id}')">${ico('users')}</button><button class="del-btn" onclick="delExpense('${e.id}')">✕</button></td>
     </tr>`;
   });
   if(ex.length>cap)rows+=`<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px">Showing the newest ${cap}. Pick a month to see older ones.</td></tr>`;

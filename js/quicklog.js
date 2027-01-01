@@ -141,7 +141,8 @@ function qlParseText(text){
   return{items:out,skipped:0};
 }
 function qlParse(text){
-  const r=QL_BANK.test(text)&&/\d/.test(text)?qlParseBank(text):qlParseText(text);
+  const sp=QL_BANK.test(text)?{t:text,n:0}:spText(text);if(sp.n)text=sp.t;
+  const r=QL_BANK.test(text)&&/\d/.test(text)?qlParseBank(text):qlParseText(text);if(sp.n&&r.items.length===1)r.items[0].split=sp.n;
   r.bank=QL_BANK.test(text);
   r.items.forEach((it,i)=>{
     const same=e=>(it.ref&&e.ref===it.ref)||(e.date===it.date&&e.amount===it.amount&&(r.bank||(e.desc||'').toLowerCase()===it.desc.toLowerCase()));
@@ -179,8 +180,8 @@ function qlToast(msg){
 function qlSaved(list){
   const all=list;list=phTyped(list);if(!list.length){saveDB();qlRefresh();toast(all.length===1?all[0].desc+' matched with your bank message':'Matched with your bank messages','good');return;}
   const tot=list.reduce((a,e)=>a+e.amount,0);
-  const ids=addExpenses(list);
-  qlToast((list.length===1?list[0].desc+' '+fmt(tot)+' logged':list.length+' expenses logged, '+fmt(tot))+taxNote());
+  const ids=addExpenses(list),spl=list.some((x,i)=>x.split&&(spQuick(ids[i],x.split),1));if(spl){saveDB();spRefresh();}
+  qlToast((list.length===1?list[0].desc+' '+fmt(tot)+' logged':list.length+' expenses logged, '+fmt(tot))+(spl?', split by '+list.find(x=>x.split).split:'')+taxNote());if(list.length===1&&!spl)spToast(ids[0]);
   const unsure=list.map((e,i)=>({id:ids[i],desc:e.desc,cat:e.cat,sure:e.sure})).filter(e=>!e.sure&&e.cat==='Other'&&!/^(expense|bank payment|upi payment|cash withdrawal)$/i.test(e.desc));
   if(unsure.length)qlAiSort(unsure);
 }

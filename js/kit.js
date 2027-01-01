@@ -6,7 +6,7 @@ const ymAdd=(ym,n)=>{const[y,m]=ym.split('-').map(Number);return ymdLocal(new Da
 const ymName=(ym,o)=>{const[y,m]=ym.split('-').map(Number);return new Date(y,m-1,1).toLocaleDateString('en-IN',o||{month:'long',year:'numeric'});};
 const dayAt=(ds,n)=>{const d=new Date(ds+'T12:00');d.setDate(d.getDate()+n);return ymdLocal(d);};
 // Dates people read: "Tue, 5 Jan", with the year when it is not this year
-const dayText=ds=>/^\d{4}-\d\d-\d\d/.test(ds||'')?qlDay(ds)+(ds.slice(0,4)===today().slice(0,4)?'':' '+ds.slice(0,4)):'';
+const dayText=ds=>/^\d{4}-\d\d-\d\d/.test(ds||'')?qlDay(ds)+(ds.slice(0,4)===today().slice(0,4)||Math.abs(daysBetween(ds.slice(0,10),today()))<200?'':' '+ds.slice(0,4)):'';
 const isSide=i=>!['salary','split','borrowed'].includes(i.type);
 // Money that comes in raises the bank balance, the same way an expense lowers it
 function moneyIn(i){if(DB.settings.balance>0&&i.date===today()){DB.settings.balance+=i.amount;i.bal=1;}return i;}
