@@ -172,8 +172,8 @@ body.blur-money :is(.money,.ql-safe,.ql-safe-sub,.card-val,.sky-lim em,#exp-tbod
 .inv-fix{background:color-mix(in srgb,var(--amber) 12%,transparent);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px}.inv-card footer{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 .plan-free{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}.plan-free b{font:400 32px/1.1 var(--rozha);color:var(--amber)}.plan-free small{color:var(--text2);font-size:14px}
 
-/* ══ LifeFeed and LifeGram ══ */
-#page-lifefeed.active,#page-lifegram.active{display:block!important}
+/* ══ LifeGram ══ */
+#page-lifegram.active{display:block!important}
 .feed-cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}.feed-cols aside{min-width:0}.narrow{max-width:760px}
 .mood-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px}#lf-moods{display:flex;gap:4px}#lf-moods button{font-size:22px;width:42px;height:42px;border:0;background:none;border-radius:50%;cursor:pointer;filter:grayscale(.7);opacity:.7}#lf-moods button.on{background:var(--bg4);filter:none;opacity:1}
 .tag-row{display:flex;flex-wrap:wrap;gap:6px}.tag{border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:none;color:var(--c);border-radius:99px;padding:5px 13px;font-size:14px;font-weight:550;cursor:pointer;min-height:34px}.tag.on{background:var(--c);color:#1a1026}

@@ -43,7 +43,6 @@ function lgDetectEvents(){
   const od=DB.tasks.filter(x=>!x.done&&x.due&&x.due<t);if(od.length)add('late:'+t,od.length+' overdue task'+(od.length>1?'s':'')+', including "'+od[0].title+'"','controversial','bad');
   DB.tasks.filter(x=>x.done&&x.doneDate>=dayAt(t,-1)&&x.priority==='high').forEach(x=>add('task:'+x.id,'Finished a top priority task: '+x.title,'milestone','good'));
   Object.entries(DB.corpAttendance).filter(([d])=>d>=dayAt(t,-3)).forEach(([d,v])=>{const m=attMins(v);if(m>=600)add('long:'+d,'Worked '+hm(m)+' on '+qlDay(d).toLowerCase(),'gossip','neutral');});
-  DB.posts.filter(p=>p.date>=ymdLocal(daysAgo(7))&&!p.private&&!p.archived).slice(0,5).forEach(p=>add('lf:'+p.id,'Wrote in his journal: '+(p.text||'').slice(0,100),p.tag==='loss'?'controversial':'gossip',p.tag==='loss'?'bad':'good'));
   lgWorld().laws.filter(l=>lawOver(l)&&!l.judged).forEach(l=>add('law:'+l.id,'The law "'+l.text+'" has ended and needs a verdict','controversial','neutral'));
   nationEvents(add);
   const R={controversial:0,milestone:1,gossip:2};return o.sort((a,b)=>R[a.type]-R[b.type]);
@@ -104,9 +103,14 @@ let lgShown=0;
 
 // ── You speak ──────────────────────────────────────────────────
 const lgMentions=t=>(t.match(/@(\w+)/g)||[]).map(lgMember).filter(Boolean).map(m=>m.id);
+function lgPut(t){ // questions to a member (@name) are talk, not announcements, so they are not kept
+  const p=lgSay('user','userpost',t.slice(0,600),{likes:0});lgAdd([p]);
+  if(!/^@/.test(t))DB.posts.unshift({id:p.id,text:t.slice(0,600),tag:'',ts:Date.now(),date:today(),likes:0,replies:[]});return p;
+}
+function lgWrite(){navigate('lifegram');lgSetTab('feed');$('#lg-input').focus({preventScroll:true});}
 async function lgUserPost(){
   const i=$('#lg-input'),t=i.value.trim();if(!t||lgBusy)return;i.value='';
-  const p=lgSay('user','userpost',t.slice(0,600),{likes:0});lgAdd([p]);saveDB();lgFeed();await lgReact(p,t,null);
+  const p=lgPut(t);saveDB();lgFeed();await lgReact(p,t,null);
 }
 async function lgReplyToPost(id){
   const i=$('#lg-reply-'+id),t=i.value.trim(),p=DB.lifegram.posts.find(x=>x.id===id);if(!t||!p||lgBusy)return;i.value='';
@@ -127,11 +131,12 @@ function lgPin(id){const p=DB.lifegram.posts.find(x=>x.id===id);p.pin=!p.pin;sav
 function lgOpen(id){const p=DB.lifegram.posts.find(x=>x.id===id);p.open=p.open?0:1;lgFeed();}
 // Deleting: one post, one reply, a selection or the whole feed. Every delete can be undone from the message.
 function undoBar(msg,fn){toast(msg,'info');const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{fn();toast('Brought back','good');};$('#toast').appendChild(b);clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('show'),8000);}
-function lgRemove(drop,msg){
+function lgRemove(drop,msg,forget){ // forget: he picked these posts himself, so memories let go of them too
   const old=DB.lifegram.posts||[],keep=old.filter(p=>!drop(p)),gone=old.filter(drop);if(!gone.length){toast('Nothing to delete','info');return;}
-  DB.lifegram.posts=keep;saveDB();renderLifeGram();undoBar(msg||gone.length+' post'+(gone.length>1?'s':'')+' deleted',()=>{lgAdd(gone);saveDB();renderLifeGram();});
+  const ids=new Set(forget?gone.map(p=>p.id):[]),mem=DB.posts.filter(p=>ids.has(p.id));DB.posts=DB.posts.filter(p=>!ids.has(p.id));
+  DB.lifegram.posts=keep;saveDB();renderLifeGram();undoBar(msg||gone.length+' post'+(gone.length>1?'s':'')+' deleted',()=>{lgAdd(gone);DB.posts=[...mem,...DB.posts];saveDB();renderLifeGram();});
 }
-const lgDel=id=>lgRemove(p=>p.id===id,'Post deleted');
+const lgDel=id=>lgRemove(p=>p.id===id,'Post deleted',1);
 function lgDelReply(pid,cid){
   const p=DB.lifegram.posts.find(x=>x.id===pid),i=p.comments.findIndex(c=>c.id===cid),c=p.comments[i];p.comments.splice(i,1);saveDB();lgFeed();
   undoBar('Reply deleted',()=>{const q=DB.lifegram.posts.find(x=>x.id===pid);if(q)q.comments.splice(i,0,c);saveDB();lgFeed();});
@@ -140,7 +145,7 @@ let lgSel=null;
 function lgSelect(on){lgSel=on?new Set():null;lgFeed();}
 function lgTick(id){lgSel.has(id)?lgSel.delete(id):lgSel.add(id);lgFeed();}
 function lgSelAll(){const l=lgFiltered().slice(0,50);if(lgSel.size>=l.length)lgSel.clear();else l.forEach(p=>lgSel.add(p.id));lgFeed();}
-function lgSelDel(){const s=lgSel;lgSel=null;lgRemove(p=>s.has(p.id));}
+function lgSelDel(){const s=lgSel;lgSel=null;lgRemove(p=>s.has(p.id),'',1);}
 function lgClear(){
   const l=DB.lifegram.posts||[],wk=Date.now()-7*864e5,n=f=>l.filter(f).length,O={all:p=>true,house:p=>p.author!=='user',old:p=>p.ts<wk,next:p=>p.ts>Date.now()};
   openEditor({title:'Clear the feed',ok:'Delete',fields:[{k:'w',label:'What should go?',type:'select',full:1,opts:[['all','Everything ('+l.length+')'],['house','Only what the House wrote ('+n(O.house)+')'],['old','Posts older than a week ('+n(O.old)+')'],['next','Posts still waiting to appear ('+n(O.next)+')']]},{type:'html',html:'<p class="text-dim text-sm">Laws, taxes, elections and members stay. You get a few seconds to undo.</p>'}],onSave:o=>{lgSel=null;lgRemove(O[o.w]);}});

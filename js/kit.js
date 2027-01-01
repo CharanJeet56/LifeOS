@@ -166,6 +166,18 @@ function initKit(){
 }
 
 // ── One look at any day ────────────────────────────────────────
+function lfTimeAgo(ts){
+  const diff = Date.now() - ts;
+  const s = Math.floor(diff/1000);
+  const m = Math.floor(s/60);
+  const h = Math.floor(m/60);
+  const d = Math.floor(h/24);
+  if(s < 60)  return 'just now';
+  if(m < 60)  return m + 'm ago';
+  if(h < 24)  return h + 'h ago';
+  if(d < 30)  return d + 'd ago';
+  return new Date(ts).toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+}
 function openDay(ds){
   const ex=DB.expenses.filter(e=>e.date===ds),st=DB.studyLog.filter(s=>s.date===ds),hb=DB.habits.filter(h=>(h.log||[]).includes(ds)),tk=DB.tasks.filter(t=>t.done&&t.doneDate===ds),lg=DB.corpLogs.filter(l=>l.date===ds),ps=DB.posts.filter(p=>p.date===ds&&!p.archived),wo=(DB.gym.workouts||[]).filter(w=>w.date===ds),a=DB.corpAttendance[ds];
   const row=(t,l)=>l.length?`<div class="day-sec"><h4>${t}</h4>${l.map(x=>`<div>${x}</div>`).join('')}</div>`:'';

@@ -261,7 +261,7 @@ function closeSidebar(){
 // ═══════════════════════════════════════════════════════════════
 // NAVIGATION
 // ═══════════════════════════════════════════════════════════════
-const PAGE_TITLES={dashboard:'Dashboard',corporate:'Corporate',autopilot:'Autopilot',finance:'Finance Engine',nextplan:'Monthly Planner',credit:'Credit + Invest',invincibles:'Invincibles',skills:'Skills & Learning',tasks:'Tasks & Routine',income:'Income',wrapped:'Wrapped',goals:'Goals & Family',analytics:'Analytics',report:'Reports',sysctl:'System Control',lifefeed:'LifeFeed',fitness:'Fitness',mommo:'Mommo AI',lifegram:'LifeGram'};
+const PAGE_TITLES={dashboard:'Dashboard',corporate:'Corporate',autopilot:'Autopilot',finance:'Finance Engine',nextplan:'Monthly Planner',credit:'Credit + Invest',invincibles:'Invincibles',skills:'Skills & Learning',tasks:'Tasks & Routine',income:'Income',wrapped:'Wrapped',goals:'Goals & Family',analytics:'Analytics',report:'Reports',sysctl:'System Control',desk:'Mommo’s desk',fitness:'Fitness',mommo:'Mommo AI',lifegram:'LifeGram'};
 function greeting(){const h=new Date().getHours();return h<4?'Still up, Charan?':(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', Charan';}
 function navigate(page){
   $$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.page===page));
@@ -270,6 +270,7 @@ function navigate(page){
   $$('#tabbar [data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===page));
   $('#content').scrollTop=0;
   closeSidebar();
+  deskSeat(page);
   if(page==='dashboard')renderDashboard();
   if(page==='finance'){renderExpenses();renderFinanceSummary();}
   if(page==='skills')renderSkills();
@@ -288,7 +289,7 @@ function navigate(page){
   if(page==='lifegram')renderLifeGram();
   if(page==='analytics'){renderAnalytics();}
   if(page==='report')renderReportPage();
-  if(page==='lifefeed')renderLifeFeed();
+  if(page==='desk'){renderPhoneAsk();renderDesk();}
   renderIntel(page);
   pageEnter(page);
   saveCurrentPage(page);

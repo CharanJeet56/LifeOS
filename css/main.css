@@ -429,7 +429,6 @@ label          { font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
   .tab-btn    { padding: 7px 12px; font-size: 10px; letter-spacing: .5px; white-space: nowrap; flex-shrink: 0; }
   #an-goals-list, #an-inv-list { grid-template-columns: 1fr !important; }
   .chart-wrap canvas { max-height: 200px; }
-  #page-lifefeed.active { display: flex !important; flex-direction: column; gap: 16px; }
   .lf-sidebar { display: flex !important; flex-direction: column; gap: 10px; }
   .lf-comp    { grid-template-columns: 100px 1fr 30px !important; gap: 6px !important; }
   .lf-post-actions { flex-wrap: wrap; gap: 4px; }
@@ -586,10 +585,8 @@ label          { font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
 }
 
 /* ══════════════════════════════════════════════════════════════
-   LIFEFEED — Personal micro-journal
+   Social posts, shared look
 ══════════════════════════════════════════════════════════════ */
-#page-lifefeed        { display: none; }
-#page-lifefeed.active { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
 
 .lf-left { min-width: 0; overflow: hidden; }
 .lf-composer {
@@ -773,7 +770,6 @@ label          { font-family: var(--mono); font-size: 10px; letter-spacing: 1px;
 #page-lifegram.active { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
 
 @media (max-width: 900px) {
-  #page-lifefeed.active,
   #page-lifegram.active   { grid-template-columns: 1fr !important; }
   .lf-sidebar             { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; }
   .hs-wrap                { gap: 16px; }

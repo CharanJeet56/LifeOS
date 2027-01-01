@@ -129,8 +129,8 @@ function buildMommoContext(){
     supplements:(gym.supps||[]).map(s=>s.name),
   };
 
-  // ── LIFEFEED (recent journal) ──────────────────────────────
-  const lifefeed={
+  // ── ANNOUNCEMENTS (his LifeGram posts) ──────────────────────────────
+  const announcements={
     totalPosts:(DB.posts||[]).length,
     recent:cap(DB.posts,15).map(p=>({date:p.date,tag:p.tag,text:(p.text||'').slice(0,200)})),
   };
@@ -156,7 +156,7 @@ function buildMommoContext(){
     teaching,
     goals,
     fitness,
-    lifefeed,
+    announcements,
     planner:plans,
   };
 }

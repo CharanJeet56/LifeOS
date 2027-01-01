@@ -26,7 +26,7 @@ const DESKS={
   streak:['Streak',()=>{const s=royalStats().streak||0;return[s+' day'+(s===1?'':'s')+' in a row',s>=3,'See dashboard',"navigate('dashboard')"];}],
   goals:['Goals',()=>{const g=DB.goals.filter(x=>x.saved<x.target).sort((a,b)=>b.saved/b.target-a.saved/a.target)[0];return g?[Math.round(g.saved/g.target*100)+'% of '+plain(g.name||'your goal'),g.saved>0,'Open goals',"navigate('goals')"]:['No goal running',false,'Add a goal',"navigate('goals')"];}],
   laws:['Laws',()=>{const w=lgWorld(),n=openCases().length;return[n?n+' open court case'+(n>1?'s':''):w.laws.filter(l=>lawLive(l)).length+' laws in force, no open case',!n,n?'Go to court':'Open laws',`closeModal();lgSetTab('${n?'court':'laws'}')`];}],
-  diary:['Journal',()=>{const d=DB.posts.map(p=>p.date).sort().pop(),n=d?daysBetween(d,today()):null;return[n==null?'Nothing written yet':n?'Last written '+n+' day'+(n>1?'s':'')+' ago':'Written today',n!=null&&n<=3,'Write now',"navigate('lifefeed')"];}]
+  diary:['Announcements',()=>{const d=DB.posts.map(p=>p.date).sort().pop(),n=d?daysBetween(d,today()):null;return[n==null?'Nothing posted yet':n?'Last post '+n+' day'+(n>1?'s':'')+' ago':'Posted today',n!=null&&n<=3,'Write now',"lgWrite()"];}]
 };
 function deskOf(m){const d=DESKS[m.desk];if(!d)return null;try{const r=d[1]();return{name:d[0],text:r[0],ok:!!r[1],b:r[2],go:r[3]};}catch(e){return null;}}
 

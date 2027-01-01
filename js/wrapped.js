@@ -35,7 +35,7 @@ function wrSlides(k,off){
   if(cats.length>=2)add({art:'lattice',bg:'#0a6b63',a2:'#13857b',ac:'#ffd97a',k:'Where it went',big:catName(cats[0][0]),h:Math.round(cats[0][1]/own*100)+'% of everything',list:cats.map(c=>[catName(c[0]),fmt(c[1]),c[1]/cats[0][1]])});
   if(big.length>=3)add({art:'rays',bg:'#d8432a',a2:'#ee6a45',ac:'#ffe7a8',k:'The big one',big:fmt(big[0].amount),h:capF(lowName(big[0].desc||big[0].cat)),sub:qlDay(big[0].date)+'.'+(top&&k!=='week'?' Your costliest day was '+qlDay(top[0])+' at '+R(top[1])+'.':'')});
   if(wfo.length)add({art:'windows',bg:'#1d2c7c',a2:'#3143a8',ac:'#ffd97a',k:'At the office',big:hm(mins),h:'over '+wfo.length+' day'+(wfo.length>1?'s':''),sub:(ins.length?'You walked in around '+ampm(x.avgIn)+'. ':'')+(long&&wfo.length>1?'The longest day was '+qlDay(long[0])+', '+hm(attMins(long[1]))+'.':'')});
-  const g=[hrs&&['Hours studied',hrs.toFixed(hrs%1?1:0),0],tk&&['Tasks finished',String(tk),0],hb&&['Habits ticked',String(hb),0],wo&&['Workout days',String(wo),0],ps&&['Journal posts',String(ps),0]].filter(Boolean);
+  const g=[hrs&&['Hours studied',hrs.toFixed(hrs%1?1:0),0],tk&&['Tasks finished',String(tk),0],hb&&['Habits ticked',String(hb),0],wo&&['Workout days',String(wo),0],ps&&['Announcements',String(ps),0]].filter(Boolean);
   if(g.length)add({art:'waves',bg:'#5b2a9d',a2:'#7a45c4',ac:'#8ff0d2',k:'You also did this',big:g[0][1],h:g[0][0].toLowerCase(),list:g.slice(1)});
   if(tax)add({art:'arches',bg:'#7a1f3d',a2:'#a13257',ac:'#ffd97a',k:'Your own nation',big:fmt(tax),h:'taxed from yourself',sub:'Your LifeGram laws moved this into the purse.'});
   if(o.length>1){add({art:'petals',bg:'#14091f',a2:'#3a1668',ac:'#f3c95a',k:'This '+k+' you were',big:me[0],sub:me[1],long:1});

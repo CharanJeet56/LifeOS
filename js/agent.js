@@ -94,8 +94,8 @@ const AG={
     run:a=>{const W=DB.gym.weights||[],old=W.filter(w=>w.date===today()),id=uid();DB.gym.weights=[...W.filter(w=>w.date!==today()),{id,date:today(),kg:a.kg}];return{op:'kg',id,old};}},
   write_journal:{ic:'notebook-pen',
     ok:a=>{const text=String(a.text||'').replace(/[<>`]/g,'').trim().slice(0,600);return text?{text}:null;},
-    say:a=>`Post in your journal: “${a.text}”`,
-    run:a=>{const id=uid();DB.posts.unshift({id,text:a.text,tag:'',private:true,ts:Date.now(),date:today(),likes:0,replies:[]});return{op:'rm',c:'posts',id};}},
+    say:a=>`Post in LifeGram: “${a.text}”`,
+    run:a=>({op:'rm',c:'posts',id:lgPut(a.text.replace(/^@+/,'')).id})},
   add_goal:{ic:'target',
     ok:a=>{const name=agTxt(a.name),target=Math.round(agNum(a.target,1,1e8)),date=a.date?agDate(a.date):'';return name&&target&&(!a.date||date>today())&&!DB.goals.some(g=>g.name.toLowerCase()===name.toLowerCase())?{name,target,date}:null;},
     say:a=>`New goal “${a.name}”: save ${fmt(a.target)}${a.date?' by '+qlDay(a.date)+' '+a.date.slice(0,4):''}`,
@@ -165,7 +165,7 @@ const agMemory=m=>m.act?' [Steps you suggested: '+m.act.items.map(agSay).filter(
 
 // ── The card ───────────────────────────────────────────────────
 function agCard(act){
-  const old=act.day!==today()&&act.st==='new',n=act.items.length,row=(a,i)=>{const w=act.said&&act.said[i]||agSay(a),s=agDesk(act.id)?mask(w):w;return act.st==='new'&&!old?`<label class="ag-r"><input type="checkbox" checked data-i="${i}" onchange="agCount('${act.id}')"/>${ico(AG[a.type].ic)}<span>${E(s)}</span></label>`:`<div class="ag-r ${act.st==='done'&&(act.ran||[]).includes(i)?'did':'not'}">${ico(act.st==='done'?(act.ran||[]).includes(i)?'check':'x':AG[a.type].ic)}<span>${E(s)}</span></div>`;};
+  const old=act.day!==today()&&act.st==='new',n=act.items.length,row=(a,i)=>{const w=act.said&&act.said[i]||agSay(a),s=agDesk(act.id)?deskM(w):w;return act.st==='new'&&!old?`<label class="ag-r"><input type="checkbox" checked data-i="${i}" onchange="agCount('${act.id}')"/>${ico(AG[a.type].ic)}<span>${E(s)}</span></label>`:`<div class="ag-r ${act.st==='done'&&(act.ran||[]).includes(i)?'did':'not'}">${ico(act.st==='done'?(act.ran||[]).includes(i)?'check':'x':AG[a.type].ic)}<span>${E(s)}</span></div>`;};
   const foot=old?'<p>These are from an earlier day. Ask me again for fresh ones.</p>':act.st==='new'?`<div class="ag-f"><button class="btn btn-amber btn-sm" onclick="agRun('${act.id}')">Do ${n===1?'it':'all '+n}</button><button class="btn btn-outline btn-sm" onclick="agSkip('${act.id}')">Not now</button></div><p>Nothing has changed yet.</p>`
     :act.st==='done'?`<div class="ag-f"><button class="btn btn-outline btn-sm" onclick="agUndo('${act.id}')">Undo</button><p>${(act.ran||[]).length} of ${n} done</p></div>`:`<p>${act.st==='undone'?'Undone. Everything is back as it was.':'Left as it was.'}</p>`;
   return`<div class="ag s-${act.st}" id="ag-${act.id}"><b>${act.st==='done'?'Done':act.st==='new'?'Shall I do this?':act.st==='undone'?'Undone':'Not done'}</b>${act.items.map(row).join('')}${foot}</div>`;
@@ -195,7 +195,7 @@ function agBackOp(u){
   else if(u.op==='water')DB.gym.water[u.date]=Math.max(0,(DB.gym.water[u.date]||0)-u.n);
   else if(u.op==='kg')DB.gym.weights=[...DB.gym.weights.filter(x=>x.id!==u.id),...u.old];
   else if(u.op==='goal'){const g=DB.goals.find(x=>x.id===u.id);if(g)g.saved=Math.max(0,g.saved-u.n);}
-  else if(u.op==='rm'){if(u.c==='income')moneyOut(DB.income.find(x=>x.id===u.id));DB[u.c]=DB[u.c].filter(x=>x.id!==u.id);}
+  else if(u.op==='rm'){if(u.c==='income')moneyOut(DB.income.find(x=>x.id===u.id));DB[u.c]=DB[u.c].filter(x=>x.id!==u.id);if(u.c==='posts')DB.lifegram.posts=DB.lifegram.posts.filter(x=>x.id!==u.id);}
   else if(u.op==='set'){const x=DB[u.c].find(q=>q.id===u.id);if(x){Object.assign(x,u.v);if(u.back)DB.settings.balance=(DB.settings.balance||0)+u.back;}}
   else if(u.op==='untick'){const x=DB.habits.find(q=>q.id===u.id);if(x)x.log=(x.log||[]).filter(d=>d!==u.date);}
   else if(u.op==='setting'){if(DB.settings[u.k]===u.to)DB.settings[u.k]=u.v;}         // if he changed it since, his change stays
@@ -244,6 +244,6 @@ function agSlim(c,q){
   if(!act)return c;
   if(x){delete x.rows;x.top10=(x.top10||[]).slice(0,5);x.mostRepeated=(x.mostRepeated||[]).slice(0,6);}
   if(c.lookup){c.lookup.everyMonth=(c.lookup.everyMonth||[]).slice(-3);(c.lookup.wordsFound||[]).forEach(w=>{w.rows=(w.rows||[]).slice(-6);});}
-  if(c.corporate)c.corporate.recentWorkLogs=(c.corporate.recentWorkLogs||[]).slice(-6);if(c.lifefeed)c.lifefeed.recent=(c.lifefeed.recent||[]).slice(-3);if(c.monthlyHistory)c.monthlyHistory=c.monthlyHistory.slice(-4);
+  if(c.corporate)c.corporate.recentWorkLogs=(c.corporate.recentWorkLogs||[]).slice(-6);if(c.announcements)c.announcements.recent=(c.announcements.recent||[]).slice(-3);if(c.monthlyHistory)c.monthlyHistory=c.monthlyHistory.slice(-4);
   ['planner','credit'].forEach(k=>delete c[k]);if(c.teaching)delete c.teaching.splits;if(c.fitness)delete c.fitness.weightHistory;return c;
 }

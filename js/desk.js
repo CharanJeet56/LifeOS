@@ -165,15 +165,25 @@ async function deskThink(force){
 
 // ── Drawing ────────────────────────────────────────────────────
 function deskUndoAuto(){const d=dsk();if(d.auto)agUndo(d.auto.id);}
-let deskAll=false;
+let deskAll=false,deskSlot=null;
+const onDesk=()=>$('#page-desk').classList.contains('active'),deskSeen=()=>onDesk()||$('#page-dashboard').classList.contains('active');
+const deskM=s=>onDesk()?String(s||''):mask(s);   // only the dashboard hides names
+// One desk, two places: it moves to its own page when you open that page, and back to the dashboard after
+function deskSeat(page){
+  if(!$('#desk')){if(page!=='desk')return;renderDashboard();}const a=$('#ph-ask'),b=$('#desk');if(!b)return;if(!deskSlot)deskSlot=b.parentElement;
+  const to=page==='desk'?$('#desk-home'):page==='dashboard'?deskSlot:null;if(to&&b.parentElement!==to)to.append(a,b);
+}
+function renderDeskLog(){
+  const l=(DB.agentLog||[]).slice(0,8);$('#desk-log').innerHTML=`<div class="dash-head"><h2>What Mommo changed</h2>${(DB.agentLog||[]).length>8?'<button class="link" onclick="agLogOpen()">See all</button>':''}</div>${l.length?l.map(x=>`<div class="bill-row"><div style="flex:1;min-width:0"${x.undone?' class="text-dim"':''}>${x.steps.map(s=>E(s.say)).join('<br>')}<div class="text-dim text-sm">${lfTimeAgo(x.at)}${x.by==='auto'?', by itself':''}</div></div>${x.undone?'<span class="text-dim text-sm">Undone</span>':`<button class="btn btn-outline btn-sm" onclick="agUndo('${E(x.id)}');renderDesk()">Undo</button>`}</div>`).join(''):'<p class="text-dim">Nothing yet. Every change Mommo makes for you is listed here, with an undo.</p>'}`;
+}
 function renderDesk(){
-  const el=$('#desk');if(!el||!$('#page-dashboard').classList.contains('active'))return;const d=dsk(),fresh=d.day===today();
+  const el=$('#desk');if(!el||!deskSeen())return;const full=onDesk();if(full)renderDeskLog();const d=dsk(),fresh=d.day===today();
   try{deskL=deskFind();}catch(e){console.warn('desk',e);deskL=[];}
-  const show=deskAll?deskL:deskL.slice(0,3),ms=missions(),au=d.auto&&d.auto.day===today()&&(DB.agentLog||[]).find(x=>x.id===d.auto.id&&!x.undone);
-  const slips=show.length?`<ul class="dz-l">${show.map((s,i)=>`<li style="--i:${i}"><i>${ico(s.ic)}</i><div><b>${E(mask(s.ti))}</b><p class="${/₹/.test(s.su)?'money':''}">${E(mask(s.su))}</p><div class="dz-b">${s.b.map((b,j)=>`<button class="btn ${j?'btn-outline':'btn-amber'} btn-sm" onclick="deskTap(${i},${j},this)">${E(b[0])}</button>`).join('')}</div></div><button class="dz-x" aria-label="Not now" onclick="deskNo('${E(s.key).replace(/&#39;/g,'')}')">${ico('x')}</button></li>`).join('')}</ul>${deskL.length>3?`<button class="link" onclick="deskAll=!deskAll;renderDesk()">${deskAll?'Show less':'Show '+(deskL.length-3)+' more'}</button>`:''}`
+  const show=deskAll||full?deskL:deskL.slice(0,3),ms=missions(),au=d.auto&&d.auto.day===today()&&(DB.agentLog||[]).find(x=>x.id===d.auto.id&&!x.undone);
+  const slips=show.length?`<ul class="dz-l">${show.map((s,i)=>`<li style="--i:${i}"><i>${ico(s.ic)}</i><div><b>${E(deskM(s.ti))}</b><p class="${/₹/.test(s.su)?'money':''}">${E(deskM(s.su))}</p><div class="dz-b">${s.b.map((b,j)=>`<button class="btn ${j?'btn-outline':'btn-amber'} btn-sm" onclick="deskTap(${i},${j},this)">${E(b[0])}</button>`).join('')}</div></div><button class="dz-x" aria-label="Not now" onclick="deskNo('${E(s.key).replace(/&#39;/g,'')}')">${ico('x')}</button></li>`).join('')}</ul>${deskL.length>3&&!full?`<button class="link" onclick="deskAll=!deskAll;renderDesk()">${deskAll?'Show less':'Show '+(deskL.length-3)+' more'}</button>`:''}`
     :`<div class="dz-ok">${ico('check')}<div><b>Nothing needs you</b><p>I will put a slip here when something does.</p></div></div>`;
-  const plan=deskBusy?'<p class="dz-t wait">Looking through your day…</p>':fresh&&d.text?`<p class="dz-t">${E(mask(d.text))}</p>`:`<p class="dz-t">${deskL.length?deskL.length+' small thing'+(deskL.length>1?'s are':' is')+' waiting for you.':'All quiet on your desk.'}</p>`;
-  el.innerHTML=`<div class="dz"><div class="dz-a"><header><span class="mommo-mark sm">${ico('sparkles')}</span><h2>Mommo’s desk</h2><button class="link" onclick="deskAlone()">What I do alone</button></header>${plan}${au?`<p class="dz-auto">${ico('check')}<span>Done for you: ${E(mask(au.steps.length===1?au.steps[0].say:au.steps.length+' small fixes'))}</span><button class="link" onclick="deskUndoAuto()">Undo</button></p>`:''}
+  const plan=deskBusy?'<p class="dz-t wait">Looking through your day…</p>':fresh&&d.text?`<p class="dz-t">${E(deskM(d.text))}</p>`:`<p class="dz-t">${deskL.length?deskL.length+' small thing'+(deskL.length>1?'s are':' is')+' waiting for you.':'All quiet on your desk.'}</p>`;
+  el.innerHTML=`<div class="dz"><div class="dz-a"><header><span class="mommo-mark sm">${ico('sparkles')}</span><h2>Mommo’s desk</h2><button class="link" onclick="deskAlone()">What I do alone</button></header>${plan}${au?`<p class="dz-auto">${ico('check')}<span>Done for you: ${E(deskM(au.steps.length===1?au.steps[0].say:au.steps.length+' small fixes'))}</span><button class="link" onclick="deskUndoAuto()">Undo</button></p>`:''}
     ${!deskBusy&&fresh&&d.act&&['new','done'].includes(d.act.st)?agCard(d.act):''}${deskBusy?'':`<button class="link dz-re" onclick="deskThink(true)">${fresh?'Plan again':'Plan my day'}</button>`}</div>
     <div class="dz-s"><h3>Waiting for you</h3>${slips}</div>
     <div class="dz-m"><header><h3>Missions</h3><button class="link" onclick="editMission()">New mission</button></header>${ms.length?ms.map(misHTML).join(''):'<p class="text-dim">Pick one number to keep an eye on, like food under a limit or study hours a week.</p>'}</div></div>`;
@@ -184,4 +194,4 @@ function misHTML(m){
 }
 // Runs after the cloud copy is in, and again when a new day begins
 function deskStart(){try{deskAuto();}catch(e){console.warn('auto',e);}renderDesk();setTimeout(()=>deskThink(),2500);}
-setInterval(()=>{if(booted&&cloudLoaded&&!document.hidden&&$('#page-dashboard').classList.contains('active'))deskThink();},120000);
+setInterval(()=>{if(booted&&cloudLoaded&&!document.hidden&&deskSeen())deskThink();},120000);

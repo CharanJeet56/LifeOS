@@ -2,7 +2,7 @@
 // QUESTS, POINTS AND ONE-PROMPT PLANS
 // You decide what counts each day and how many points it is worth.
 // ═══════════════════════════════════════════════════════════════
-const QK={log:['Log what I spent'],budget:['Stay within the daily limit'],study:['Study','hours',1],habits:['Keep habits','habits',1],tasks:['Finish tasks','tasks',1],routine:['Tick my work routine'],workout:['Work out'],work:['Work','hours',8],water:['Drink water','glasses',8],journal:['Write in LifeFeed'],manual:['Something I tick myself']};
+const QK={log:['Log what I spent'],budget:['Stay within the daily limit'],study:['Study','hours',1],habits:['Keep habits','habits',1],tasks:['Finish tasks','tasks',1],routine:['Tick my work routine'],workout:['Work out'],work:['Work','hours',8],water:['Drink water','glasses',8],journal:['Post in LifeGram'],manual:['Something I tick myself']};
 const Q_COL=['#e9c46a','#86a8ff','#4fd6a0','#c39bff','#ff9f8a','#6fd6d3','#f0a0c8','#b8d27a','#d6a35c','#9fb2d8'];
 const Q_DEFAULT=()=>[['log','Log today’s spending',5],['budget','Stay within the limit',10],['study','Study for an hour',20,1],['habits','Keep a habit',10,1],['tasks','Finish a task',15,1],['routine','Tick my work routine',5,0,'12345'],['workout','Move my body',25,0,'06']].map(([kind,name,xp,n,days])=>({id:kind,kind,name,xp,n:n||0,days:days||'0123456',on:true}));
 function Q(){const q=DB.quest||(DB.quest={since:today(),pool:100,list:Q_DEFAULT(),log:{},tick:{}});q.log=q.log||{};q.tick=q.tick||{};q.list=q.list||[];return q;}
@@ -30,7 +30,7 @@ function questCheer(s){ // compare with the last look, so only new wins are cele
 function questTap(id){
   const q=Q().list.find(x=>x.id===id);if(!q)return;
   if(q.kind==='manual'){const t=Q().tick,d=today();t[d]=(t[d]||[]).includes(id)?t[d].filter(x=>x!==id):[...(t[d]||[]),id];saveDB();renderDashboard();if($('#page-tasks.active'))renderQuests();return;}
-  ({log:()=>openQuickLog(),budget:()=>navigate('finance'),study:()=>navigate('skills'),habits:()=>navigate('tasks'),tasks:()=>navigate('tasks'),routine:()=>navigate('corporate'),work:()=>navigate('corporate'),workout:()=>navigate('fitness'),water:()=>navigate('fitness'),journal:()=>navigate('lifefeed')})[q.kind]();
+  ({log:()=>openQuickLog(),budget:()=>navigate('finance'),study:()=>navigate('skills'),habits:()=>navigate('tasks'),tasks:()=>navigate('tasks'),routine:()=>navigate('corporate'),work:()=>navigate('corporate'),workout:()=>navigate('fitness'),water:()=>navigate('fitness'),journal:()=>lgWrite()})[q.kind]();
 }
 function questRows(){
   const l=questsFor(today()),got=questDayXP(today()),max=total(l,x=>x.xp);

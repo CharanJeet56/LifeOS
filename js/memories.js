@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════
 // MEMORIES — the same day in your past
-// Reads office times, journal, money, tasks and study. Hard days stay quiet.
+// Reads office times, announcements, money, tasks and study. Hard days stay quiet.
 // ═══════════════════════════════════════════════════════════════
 const MEM_HARD=/\b(tough|sad|cry|cried|crying|lost|loss|hurt|alone|fight|fought|broke ?up|breakup|sorry|relationship|health|hospital\w*|medic\w*|check ?up|doctor|lab test\w*|pain|stress\w*|worst|regret)\b/i;
 const memBack=(t,m)=>{const[y,mo,d]=t.split('-').map(Number),a=new Date(y,mo-1-m,1,12),n=new Date(a.getFullYear(),a.getMonth()+1,0).getDate();return d>n?'':ymdLocal(new Date(a.getFullYear(),a.getMonth(),d,12));};
