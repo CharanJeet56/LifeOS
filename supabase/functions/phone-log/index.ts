@@ -12,6 +12,7 @@ function read(text: string): Row | null {
   const s = text.replace(/\s+/g, " ").trim();
   if (/\b(otp|one[- ]time password|verification code|do not share)\b/i.test(s)) return null;
   if (/\b(declined|failed|unsuccessful|will be (?:debited|credited)|is due|due on|requested|request from|reversed)\b/i.test(s)) return null;
+  if (!/[x*•]\s?\d{3,6}\b/i.test(s)) return null; // real bank messages name the account or card, adverts do not
   const at = (re: RegExp) => { const i = s.search(re); return i < 0 ? 1e9 : i; };
   const out = at(/\b(sent|debited|spent|withdrawn|paid)\b/i), inn = at(/\b(received|credited)\b/i);
   const a = s.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)/i), amount = a ? parseFloat(a[1].replace(/,/g, "")) : 0;
@@ -20,11 +21,11 @@ function read(text: string): Row | null {
   const kind = out < inn ? "out" : "in";
   const w = kind === "out"
     ? s.match(/\bto\s+(.+?)\s+on\s+\d/i) || s.match(/\b(?:at|towards)\s+(.+?)(?:\s+on\b|\.\s|\.?$)/i) || s.match(/;\s*([^;]+?)\s+credited/i)
-    : s.match(/\bfrom\s+(.+?)\s+on\s+\d/i) || s.match(/\b(?:from|by)\s+(.+?)(?:\.\s|\.?$)/i);
-  const d = s.match(/\bon\s+(\d{1,2})-(\d{1,2})-(\d{2,4})\b/i);
+    : s.match(/\bfrom\s+(.+?)\s+(?:in your|in a\/c|to your|on\s+\d)/i) || s.match(/\b(?:from|by)\s+(.+?)(?:\.\s|\.?$)/i);
+  const d = s.match(/\bon\s+(\d{1,2})[-\/ ](\d{1,2}|[a-z]{3})[a-z]*[-\/ ](\d{2,4})\b/i);
   let day: string | null = null;
-  if (d) { const y = d[3].length === 2 ? "20" + d[3] : d[3], iso = `${y}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}`; if (!isNaN(Date.parse(iso))) day = iso; }
-  return { kind, amount, who: (w ? w[1] : /withdrawn/i.test(s) ? "Cash withdrawal" : "").slice(0, 60), day, ref: (s.match(/\bref(?:erence)?\.?\s*(?:no|number)?[.:\s]*(\d{6,})/i) || [])[1] || null, raw: null };
+  if (d) { const mon = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(d[2].toLowerCase()); if (/^[a-z]/i.test(d[2])) d[2] = mon >= 0 && mon % 3 === 0 ? String(mon / 3 + 1) : "00"; const y = d[3].length === 2 ? "20" + d[3] : d[3], iso = `${y}-${d[2].padStart(2, "0")}-${d[1].padStart(2, "0")}`; if (!isNaN(Date.parse(iso))) day = iso; }
+  return { kind, amount, who: (/\bwithdrawn\b/i.test(s) ? "Cash withdrawal" : w ? w[1] : "").slice(0, 60), day, ref: (s.match(/\bref(?:erence)?\.?\s*(?:no|number)?[.:\s]*(\d{6,})/i) || [])[1] || null, raw: null };
 }
 
 Deno.serve(async (req) => {

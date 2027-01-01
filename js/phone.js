@@ -4,8 +4,8 @@
 // An iPhone Shortcut sends each Kotak message to a private inbox. The app picks them up here,
 // writes the expense or the income, and asks "what was it?" only when the name says nothing.
 // ═══════════════════════════════════════════════════════════════
-const PHONE_URL=SUPA_URL+'/functions/v1/phone-log',PHONE_WORDS='Kotak Bank A/c';
-const PHONE_ASK=`When I receive a message that contains "${PHONE_WORDS}", run immediately without asking. Get contents of the URL ${PHONE_URL} using method POST, with a JSON request body that has two text fields: key, set to PASTE-KEY-HERE, and text, set to the content of the received message. Do not show any result.`;
+const PHONE_URL=SUPA_URL+'/functions/v1/phone-log',PHONE_WORDS='Kotak';
+const PHONE_ASK=`When I receive a message that contains "${PHONE_WORDS}", from any sender, run immediately without asking. Get contents of the URL ${PHONE_URL} using method POST, with a JSON request body that has two text fields: key, set to PASTE-KEY-HERE, and text, set to the content of the received message. Do not show any result.`;
 let phBusy=false,phState=null,phKey='';
 // iOS may reload the app while you are in Shortcuts, so the key waits on this phone for an hour, or until it works
 try{const k=JSON.parse(localStorage.getItem('lifeos_phkey'));if(k&&Date.now()-k.t<36e5)phKey=k.k;else localStorage.removeItem('lifeos_phkey');}catch(e){}
@@ -25,14 +25,16 @@ function phOut(r){
   const name=phName(r.who);if(twin){twin.ref=r.ref||id;if(r.who)twin.payee=r.who;if(!twin.auto)twin.named=1;return{joined:1};}
   const k=phKnows(r.who),shop=PH_SHOPS.find(x=>x[1].test(name)),g=k&&k.sure?k:shop&&!qlGuess(name).sure?{cat:shop[0],tag:'Need',sure:true}:qlGuess(name);
   const e={id,date:d,amount:amt,tag:g.tag||'Need',desc:k&&k.sure?k.desc:name||'UPI payment',cat:g.cat,ref:r.ref||id,payee:r.who||''};
-  if(!g.sure)e.ask=1;E_.push(e);
+  if(r.who==='Cash withdrawal'){e.desc=e.cat='Withdrawal';e.tag='Need';}else if(!g.sure)e.ask=1;E_.push(e);
   if(DB.settings.balance>0)DB.settings.balance=Math.max(0,DB.settings.balance-amt);if(DB.noSpendDays)DB.noSpendDays=DB.noSpendDays.filter(x=>x!==d);
   return e;
 }
+// The same person, marked the same way twice, needs no third question
+function phInKnows(who){const l=DB.income.filter(i=>who&&i.who===who&&!i.ask&&i.type!=='split').sort((a,b)=>b.date.localeCompare(a.date));return l.length>1&&l[0].type===l[1].type?l[0]:null;}
 function phIn(r){
   const id='sms-'+r.id,d=phDate(r),amt=+r.amount;if(DB.income.some(i=>i.id===id||(r.ref&&i.ref===r.ref)))return null;
   const twin=DB.income.find(i=>!i.ref&&Math.abs(i.amount-amt)<.005&&Math.abs(daysBetween(i.date,d))<=(i.auto?4:i.type==='split'?3:0));if(twin){twin.ref=r.ref||id;return{joined:1};}
-  const i=moneyIn({id,date:d,type:'other',amount:amt,note:phName(r.who)||'Money received',ref:r.ref||id,who:r.who||'',ask:1});DB.income.push(i);const m=spAuto(i,i.who);return m?{back:m,amount:amt}:i;
+  const i=moneyIn({id,date:d,type:'other',amount:amt,note:phName(r.who)||'Money received',ref:r.ref||id,who:r.who||'',ask:1});DB.income.push(i);const m=spAuto(i,i.who),kn=!m&&phInKnows(i.who);if(kn){i.type=kn.type;i.note=kn.note;delete i.ask;}return m?{back:m,amount:amt}:i;
 }
 async function phoneTick(){
   if(phBusy||!booted||!cloudLoaded||document.hidden||!supa||pushing||midTyping())return;phBusy=true;
@@ -80,12 +82,12 @@ async function phOff(){try{const a=await supa.from('phone_keys').delete().neq('h
 async function phCopy(b,w){const t=w==='key'?phKey:PHONE_ASK;try{await navigator.clipboard.writeText(t);const o=b.textContent;b.textContent='Copied';setTimeout(()=>b.textContent=o,1600);}catch(e){openModal('Copy this',`<input readonly value="${E(t)}" onfocus="this.select()" style="width:100%"/>`);}}
 function renderPhone(){
   const el=$('#ap-phone');if(!el)return;const s=phState||{},cp=(w,t)=>`<button class="btn btn-outline btn-sm" onclick="phCopy(this,'${w}')">${t}</button>`,raw=DB.phoneRaw||[];
-  const top=s.used_at?`<p class="ph-ok">${ico('check')}<span>Connected. Last heard from your iPhone ${lfTimeAgo(new Date(s.used_at).getTime())}.</span></p>`:s.made_at?'<p>Waiting to hear from your iPhone for the first time.</p>':'<p>Every Kotak message can become an expense by itself, even ₹10. You set this up once, in about five minutes, on your iPhone.</p>';
+  const top=s.used_at?`<p class="ph-ok">${ico('check')}<span>Connected. Last heard from your iPhone ${lfTimeAgo(new Date(s.used_at).getTime())}.</span></p>`:s.made_at?'<p>Waiting to hear from your iPhone for the first time.</p>':'<p>Every bank message can become an expense by itself, even ₹10. You set this up once, in about five minutes, on your iPhone.</p>';
   const steps=phKey?`<ol class="ph-s">
     <li><b>Open the Shortcuts app</b> and tap <b>+</b>. You will see a box that says <b>Describe a shortcut</b>.</li>
     <li>Paste this description there and send it. Your iPhone builds the shortcut. ${cp('ask','Copy the description')}</li>
     <li>Tap <b>Edit</b> and open <b>Get Contents of URL</b>. Replace <code>PASTE-KEY-HERE</code> with your key. ${cp('key','Copy the key')}</li>
-    <li>Check it: the message contains <b>${PHONE_WORDS}</b> from any sender, it runs <b>immediately</b>, Method is <b>POST</b>, Request Body is <b>JSON</b>, and <code>text</code> holds the <b>message</b>.</li>
+    <li>Check it: the only filter is that the message contains <b>${PHONE_WORDS}</b>, with no Sender line, it runs <b>immediately</b>, Method is <b>POST</b>, Request Body is <b>JSON</b>, and <code>text</code> holds the <b>message</b>.</li>
     <li>Press <b>play</b> once and tap <b>Allow</b>. Then come back here. <button class="btn btn-amber btn-sm" onclick="phLoad()">Check now</button></li></ol><p class="text-dim text-sm">This key stays here for one hour, or until your iPhone connects. It can only drop messages in. It cannot read anything.</p>`:'';
   el.innerHTML=`${top}${steps}<div class="flex gap8 flex-wrap mt16">${phKey?'':`<button class="btn ${s.made_at?'btn-outline':'btn-amber'}" onclick="phConnect()">${s.made_at?'Show the steps with a new key':'Connect my iPhone'}</button>`}${s.made_at?'<button class="btn btn-outline" onclick="phOff()">Disconnect</button>':''}</div>${raw.length?`<h3 class="mt16">Messages I could not read</h3>${raw.map(r=>`<div class="bill-row"><div style="flex:1" class="text-sm">${E(r.t)}</div><button class="icon-b" aria-label="Remove" onclick="DB.phoneRaw=DB.phoneRaw.filter(x=>x.id!=='${E(r.id)}');saveDB();renderPhone()">${ico('trash')}</button></div>`).join('')}`:''}`;
 }
