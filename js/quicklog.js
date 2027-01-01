@@ -177,6 +177,7 @@ function qlToast(msg){
   const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>undoExpenses();t.appendChild(b);
 }
 function qlSaved(list){
+  const all=list;list=phTyped(list);if(!list.length){saveDB();qlRefresh();toast(all.length===1?all[0].desc+' matched with your bank message':'Matched with your bank messages','good');return;}
   const tot=list.reduce((a,e)=>a+e.amount,0);
   const ids=addExpenses(list);
   qlToast((list.length===1?list[0].desc+' '+fmt(tot)+' logged':list.length+' expenses logged, '+fmt(tot))+taxNote());

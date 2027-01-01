@@ -7,7 +7,7 @@ function dashCfg(){const d=DB.settings.dash||(DB.settings.dash={});if(d.v!==2){d
 function buildDash(){
   const pg=$('#page-dashboard'),g=document.createElement('div');g.id='dash';const put=(k,el,cls='card')=>{if(typeof el==='string'){const d=document.createElement('section');d.className=cls;d.innerHTML=el;el=d;}el.dataset.dash=k;el.style.setProperty('--w',DASH.find(x=>x[0]===k)[2]);el.classList.remove('mb14','mt14');g.appendChild(el);};
   const head=(t,b='')=>`<div class="dash-head"><h2>${t}</h2>${b}</div>`,tl=$('#d-tasks-list').closest('.card'),ins=$('#d-insights').closest('.card'),hb=$('#d-habits-row').closest('.card'),stats=$('#d-spent').closest('.grid4');
-  const sg=document.createElement('section');mountStage(sg);put('stage',sg,'');put('hero',mountDeck($('#page-dashboard .ql-hero')),'');put('desk','<div id="desk"></div>');put('pulse','<div id="pulse"></div>','pulse-wrap');
+  const sg=document.createElement('section');mountStage(sg);put('stage',sg,'');put('hero',mountDeck($('#page-dashboard .ql-hero')),'');put('desk','<div id="ph-ask" hidden></div><div id="desk"></div>');put('pulse','<div id="pulse"></div>','pulse-wrap');
   put('moves','<div id="moves"></div>','moves-wrap');
   put('score',$('#health-score-card'));
   put('quests','<div id="rank"></div><div id="quests"></div><button class="link" onclick="goQuests()">Edit quests and points</button>');
@@ -85,7 +85,7 @@ function renderRoyalDash(){
   // One habit shows five weeks, two show two weeks, more show one, so the card is always full
   const hb=DB.habits.slice(0,6),hw=hb.length===1?5:hb.length===2?2:1,wkd=Array.from({length:7*hw},(_,i)=>dayAt(t,i-7*hw+1));
   $('#d-habits').innerHTML=hb.length?hb.map(h=>{const L=h.log||[],n=wkd.filter(d=>L.includes(d)).length,k=calcStreak(L);return`<div class="hb1"><header><b>${E(h.name)}</b><span>${k>1?k+' day streak':n+' of '+wkd.length+' days'}</span></header><div class="hb-g">${wkd.slice(0,7).map(d=>`<em class="${new Date(d+'T12:00').getDay()===new Date().getDay()?'now':''}">${new Date(d+'T12:00').toLocaleDateString('en-IN',{weekday:'narrow'})}</em>`).join('')}${wkd.map(d=>{const on=L.includes(d);return`<button class="${on?'on':''}${d===t?' now':''}" aria-label="${E(h.name)}, ${qlDay(d)}" aria-pressed="${on}" onclick="habitFlip('${h.id}','${d}')"></button>`;}).join('')}</div></div>`;}).join(''):'<p class="text-dim">Add habits in Tasks & Routine.</p>';
-  renderMemories();
+  renderMemories();renderPhoneAsk();
 }
 function habitFlip(id,d){const h=DB.habits.find(x=>x.id===id);h.log=h.log||[];h.log=h.log.includes(d)?h.log.filter(x=>x!==d):[...h.log,d];saveDB();renderHabits();renderDashboard();}
 

@@ -70,6 +70,7 @@ function renderAutopilot(){
   const m=total((DB.bills||[]).filter(b=>!b.off))+total(DB.debts.filter(d=>!debtDone(d)),d=>d.emi),inc=total((DB.autoIncome||[]).filter(b=>!b.off));
   $('#ap-sum').innerHTML=[['Fixed costs a month',fmt(m)],['Automatic income',fmt(inc)],['Left after fixed costs',inc?fmt(inc-m):'Add your income'],['Things running',(DB.bills||[]).concat(DB.autoIncome||[],DB.autoTasks||[],DB.rules||[]).filter(x=>!x.off).length+DB.debts.filter(d=>d.autoPay&&!debtDone(d)).length]].map(x=>`<div class="tile"><span>${x[0]}</span><b class="money">${x[1]}</b></div>`).join('');
   const up=upcoming(30);$('#ap-next').innerHTML=up.length?up.slice(0,14).map(upRow).join(''):'<p class="text-dim">Nothing due in the next 30 days.</p>';
+  renderPhone();if(!phState)phLoad();
   $('#ap-hist').innerHTML=(DB.autoHist||[]).length?DB.autoHist.slice(0,10).map(h=>`<div class="bill-row"><div style="flex:1">${E(h.x)}</div><span class="text-dim text-sm">${lfTimeAgo(h.t)}</span></div>`).join(''):'<p class="text-dim">What Autopilot does shows up here.</p>';
 }
 const upRow=u=>`<button class="up-row k-${u.kind}" onclick="navigate('${u.go}')"><span>${u.date===today()?'Today':u.date===dayAt(today(),1)?'Tomorrow':qlDay(u.date).replace(/^(\w+), /,'$1 ')}</span><b>${E(u.what)}</b>${u.amt?`<em class="money">${u.kind==='in'?'+':''}${fmt(u.amt)}</em>`:''}</button>`;
