@@ -207,8 +207,15 @@ function agUndo(id){
   L.steps.slice().reverse().forEach(s=>{try{agBackOp(s.u);}catch(e){console.warn('Undo failed',e);}});L.undone=Date.now();saveDB();
   agEdit(id,a=>{a.st='undone';});agRefresh();toast('Undone','info');
 }
+// Removes lines from the list only. What Mommo changed stays changed
+const agWas=s=>String(s||'').replace(/\(now (?=[^)]*\)$)/,'(was ');
+function agForget(id,again){
+  const l=DB.agentLog||[],gone=id?l.filter(x=>x.id===id):[...l];if(!gone.length)return;
+  const put=x=>{DB.agentLog=x;saveDB();agBadge();renderDesk();if(again&&$('#modal .ag-l,#modal .ag-none'))agLogOpen();};
+  put(l.filter(x=>!gone.includes(x)));undoBar(id?'Removed from the list':'List cleared',()=>put([...gone,...(DB.agentLog||[])].sort((a,b)=>b.at-a.at)));
+}
 function agLogOpen(){
-  const l=DB.agentLog||[];openModal('What Mommo changed',l.length?l.map(x=>`<div class="ag-l"><header><b>${qlDay(ymdLocal(new Date(x.at)))}, ${new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true})}${x.by==='auto'?', by itself':''}</b>${x.undone?'<span class="text-dim">Undone</span>':`<button class="btn btn-outline btn-xs" onclick="agUndo('${E(x.id)}');agLogOpen()">Undo</button>`}</header>${x.steps.map(s=>`<p class="${x.undone?'text-dim':''}">${E(s.say)}</p>`).join('')}</div>`).join(''):'<p class="text-dim">Nothing yet. Tell Mommo what to do and approve the steps.</p>');
+  const l=DB.agentLog||[];openModal('What Mommo changed',l.length?l.map(x=>`<div class="ag-l"><header><b>${qlDay(ymdLocal(new Date(x.at)))}, ${new Date(x.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true})}${x.by==='auto'?', by itself':''}</b>${x.undone?'<span class="text-dim">Undone</span>':`<button class="btn btn-outline btn-xs" onclick="agUndo('${E(x.id)}');agLogOpen()">Undo</button>`}<button class="icon-b" aria-label="Remove from the list" onclick="agForget('${E(x.id)}',1)">${ico('x')}</button></header>${x.steps.map(s=>`<p class="${x.undone?'text-dim':''}">${E(agWas(s.say))}</p>`).join('')}</div>`).join(''):'<p class="text-dim ag-none">Nothing yet. Tell Mommo what to do and approve the steps.</p>');
 }
 function agBadge(){const b=$('#ag-log');if(b)b.hidden=!(DB.agentLog||[]).length;}
 

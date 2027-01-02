@@ -130,6 +130,7 @@ function editItem(c,id){
     if(c==='expenses'&&o.amount!==it.amount&&DB.settings.balance>0)DB.settings.balance=Math.max(0,DB.settings.balance+it.amount-o.amount);
     if(c==='income'&&it.bal)DB.settings.balance=Math.max(0,DB.settings.balance-it.amount+o.amount);
     if(c==='skills'){o.total=Math.max(1,o.total||1);o.comp=Math.min(o.total,o.comp||0);if(o.comp>=o.total&&!it.masteredDate)it.masteredDate=today();}
+    if(it.ask){delete it.ask;if(c==='expenses'&&o.desc!==it.desc)it.named=1;}   // edited by hand, so there is nothing left to ask
     Object.assign(it,o);saveDB();m.re();renderDashboard();toast('Saved','good');
   }});
 }

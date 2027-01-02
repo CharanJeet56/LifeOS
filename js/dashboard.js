@@ -1,5 +1,5 @@
 function renderDashboard(){
-  if(!$('#page-dashboard').classList.contains('active'))return;  // drawn again when it opens
+  if(!$('#page-dashboard').classList.contains('active')){if(onDesk()){renderPhoneAsk();renderDesk();}return;}  // drawn again when it opens. The desk has its own page too
   const t=today();
   const te=DB.expenses.filter(e=>e.date===t);
   const spent=te.reduce((a,e)=>a+e.amount,0);
