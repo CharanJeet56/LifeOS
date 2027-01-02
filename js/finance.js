@@ -74,11 +74,13 @@ function addExpense(){
 // Expense history: any month, from the first entry to the newest
 const isYm=v=>/^\d{4}-\d\d$/.test(v);
 function expMonths(){const m=DB.expenses.map(e=>(e.date||'').slice(0,7)).filter(isYm).concat(ymNow()).sort(),o=[];let y=m[m.length-1];while(y>=m[0]&&o.length<240){o.push(y);y=ymAdd(y,-1);}return o;}
+function expIn(rf){const r=isYm(rf)?{from:rf+'-01',to:rf+'-31'}:getExpRange(rf);return r?DB.expenses.filter(e=>e.date&&e.date>=r.from&&e.date<=r.to):[...DB.expenses];}
 function expFill(){
   const s=$('#exp-filter-range'),c=$('#exp-filter-cat'),g=$('#exp-months'),ms=expMonths(),k=ms.join(),keep=s.value;
   if(g.dataset.k!==k){g.dataset.k=k;g.innerHTML=ms.map(m=>`<option value="${m}">${ymName(m)}</option>`).join('');s.value=isYm(keep)&&!ms.includes(keep)?ymNow():keep;}
-  const own=[...new Set(DB.expenses.map(e=>e.cat).filter(x=>x&&!QL_CATS.includes(x)))].sort((a,b)=>a.localeCompare(b)),ck=own.join('|'),cv=c.value;
-  if(c.dataset.k!==ck){c.dataset.k=ck;[...c.querySelectorAll('[data-own]')].forEach(x=>x.remove());own.forEach(x=>{const o=new Option(x,x);o.dataset.own=1;c.add(o);});c.value=cv;if(c.selectedIndex<0)c.value='';}
+  // only the categories used in the days on screen
+  const own=[...new Set(expIn(s.value).map(e=>e.cat).filter(Boolean))].sort((a,b)=>a.localeCompare(b)),ck=own.join('|'),cv=c.value;
+  if(c.dataset.k!==ck){c.dataset.k=ck;c.replaceChildren(new Option('All Categories',''),...own.map(x=>new Option(x,x)));c.value=own.includes(cv)?cv:'';}
   const v=s.value,ym=isYm(v);$('#exp-prev').disabled=ym&&v<=ms[ms.length-1];$('#exp-next').disabled=!ym||v>=ms[0];
 }
 function expTop(){const w=$('#exp-tbody').closest('.tbl-wrap');if(w)w.scrollTop=0;}
@@ -87,9 +89,7 @@ function renderExpenses(){
   expFill();
   const tf=$('#exp-filter-tag').value;const cf=$('#exp-filter-cat').value;
   const rf=$('#exp-filter-range')?$('#exp-filter-range').value:'this-week';
-  let ex=[...DB.expenses].reverse().sort((a,b)=>b.date.localeCompare(a.date));
-  const range=isYm(rf)?{from:rf+'-01',to:rf+'-31'}:getExpRange(rf);
-  if(range)ex=ex.filter(e=>e.date&&e.date>=range.from&&e.date<=range.to);
+  let ex=expIn(rf).reverse().sort((a,b)=>b.date.localeCompare(a.date));
   if(tf)ex=ex.filter(e=>e.tag===tf);if(cf)ex=ex.filter(e=>e.cat===cf);
   const tb=$('#exp-tbody');let rows='';
   if(!ex.length){rows=`<tr><td colspan="6" class="text-dim" style="text-align:center;padding:16px;font-size:12px">${isYm(rf)?'No expenses in '+ymName(rf):'No expenses in this range'}</td></tr>`;}
