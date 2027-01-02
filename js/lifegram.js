@@ -30,15 +30,15 @@ const lgEsc=E,lgPick=a=>a[Math.floor(Math.random()*a.length)];
 const lgPop=(id,n)=>{const w=lgWorld();if(w.pop[id]!=null)w.pop[id]=Math.max(5,Math.min(95,Math.round((w.pop[id]+n)*10)/10));};
 const lgVisible=()=>(DB.lifegram.posts||[]).filter(p=>p.ts<=Date.now()).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||b.ts-a.ts);
 const lgSay=(author,kind,text,o={})=>({id:uid(),author,kind,text,ts:Date.now(),date:today(),likes:Math.floor(Math.random()*9),comments:[],...o});
-function lgAdd(l){DB.lifegram.posts=[...l,...(DB.lifegram.posts||[])].slice(0,150);}
+function lgAdd(l){DB.lifegram.posts=[...l,...(DB.lifegram.posts||[])].slice(0,ctl('lg.keep'));}
 
 // ── What happened in your life since the last session ──────────
 function lgDetectEvents(){
   const seen=new Set(DB.lifegram.seenEventKeys||[]),o=[],add=(key,summary,type,sentiment)=>{if(!seen.has(key))o.push({key,summary:plain(summary),type,sentiment});},t=today(),c10=ymdLocal(daysAgo(10)),b=getDailyBudget()||300,wk=lgIsoWeek(new Date()),dw=new Date().getDay();
-  DB.expenses.filter(e=>e.date>=c10&&!isPrivate(e.desc)&&e.cat!=='EMI').forEach(e=>{if(e.tag==='Waste'&&e.amount>=b*.7)add('exp:'+e.id,'Spent '+fmt(e.amount)+' on '+(e.desc||e.cat)+', marked as waste','controversial','bad');else if(e.amount>2*b)add('exp:'+e.id,'Big spend of '+fmt(e.amount)+' on '+(e.desc||e.cat),'gossip','neutral');});
+  DB.expenses.filter(e=>e.date>=c10&&!isPrivate(e.desc)&&e.cat!=='EMI').forEach(e=>{if(e.tag==='Waste'&&e.amount>=b*.7)add('exp:'+e.id,'Spent '+fmt(e.amount)+' on '+(e.desc||e.cat)+', marked as waste','controversial','bad');else if(e.amount>ctl('money.times')*b)add('exp:'+e.id,'Big spend of '+fmt(e.amount)+' on '+(e.desc||e.cat),'gossip','neutral');});
   DB.debts.forEach(d=>{if(d.total)[25,50,75,100].forEach(x=>{if(d.paid/d.total*100>=x)add('debt:'+d.id+':'+x,x===100?'Fully cleared '+d.label:d.label+' is now '+x+'% cleared','milestone','good');});});
   DB.income.filter(i=>i.date>=c10).forEach(i=>add('inc:'+i.id,'Money came in: '+fmt(i.amount)+' ('+i.type+')','milestone','good'));
-  const h=total(DB.studyLog.filter(s=>s.date>=lgMonday()),s=>s.hrs);if(h>=15)add('study:'+wk+':hit','Hit the 15 hour study goal with '+h.toFixed(1)+' hours','milestone','good');else if(dw===0)add('study:'+wk+':miss','Only '+h.toFixed(1)+' of 15 study hours this week','controversial','bad');
+  const h=total(DB.studyLog.filter(s=>s.date>=lgMonday()),s=>s.hrs);if(h>=STUDY_GOAL)add('study:'+wk+':hit','Hit the '+STUDY_GOAL+' hour study goal with '+h.toFixed(1)+' hours','milestone','good');else if(dw===0)add('study:'+wk+':miss','Only '+h.toFixed(1)+' of '+STUDY_GOAL+' study hours this week','controversial','bad');
   DB.habits.forEach(x=>{const s=calcStreak(x.log);[7,14,21].forEach(n=>{if(s>=n)add('hab:'+x.id+':'+n+':'+ymNow(),x.name+' streak reached '+n+' days','milestone','good');});});
   const od=DB.tasks.filter(x=>!x.done&&x.due&&x.due<t);if(od.length)add('late:'+t,od.length+' overdue task'+(od.length>1?'s':'')+', including "'+od[0].title+'"','controversial','bad');
   DB.tasks.filter(x=>x.done&&x.doneDate>=dayAt(t,-1)&&x.priority==='high').forEach(x=>add('task:'+x.id,'Finished a top priority task: '+x.title,'milestone','good'));
@@ -178,7 +178,7 @@ const lgText=t=>E(plain(t)).replace(/@(\w+)/g,'<b>@$1</b>').replace(/\n/g,'<br>'
 function lgPostHTML(p){
   const m=lgMember(p.author),k=LG_KIND[p.kind||p.type]||'',cs=(p.comments||[]).filter(c=>c.ts<=Date.now()||c.author==='user'),show=p.open?cs:cs.slice(0,2);
   if(lgSel)return`<label class="lp pick${lgSel.has(p.id)?' on':''}"><input type="checkbox" ${lgSel.has(p.id)?'checked':''} onchange="lgTick('${p.id}')"/><div class="lp-b"><header>${lgWho(p.author)}<span>${lfTimeAgo(p.ts)}</span></header><p>${lgText(p.text)}</p></div></label>`;
-  return`<article class="lp k-${p.kind||p.type}${p.pin?' pin':''}">${lgFace(p.author)}<div class="lp-b"><header>${lgWho(p.author)}<span>${m?E(m.role)+', ':''}${lfTimeAgo(p.ts)}</span>${k?`<em>${k}</em>`:''}</header><p>${lgText(p.text)}</p>
+  return`<article class="lp k-${p.kind||p.type}${p.pin?' pin':''}">${lgFace(p.author)}<div class="lp-b"><header>${lgWho(p.author)}<span>${m?E(m.role)+', ':''}${lfTimeAgo(p.ts)}</span>${k?`<em>${k}</em>`:''}</header><p>${lgText(p.text)}</p>${p.mt?`<button class="btn btn-outline btn-sm mt8" onclick="mtOpen('${p.mt}')">Read the full meeting</button>`:''}
     <footer><button class="${p.me||p.userLiked?'on':''}" onclick="lgLike('${p.id}')">${ico('heart')}${p.likes||0}</button><button onclick="lgOpen('${p.id}')">${ico('message-circle')}${cs.length}</button><button class="${p.pin?'on':''}" aria-label="Pin" onclick="lgPin('${p.id}')">${ico('pin')}</button><button class="del" aria-label="Delete post" onclick="lgDel('${p.id}')">${ico('trash')}Delete</button></footer>
     ${show.length?`<div class="lp-c">${show.map(c=>`<div>${lgFace(c.author,'sm')}<div>${lgWho(c.author)}<p>${lgText(c.text)}</p><button class="${c.me?'on':''}" onclick="lgLikeComment('${p.id}','${c.id}')">${ico('heart')}${c.likes||0}</button><button class="del" aria-label="Delete reply" onclick="lgDelReply('${p.id}','${c.id}')">${ico('trash')}</button></div></div>`).join('')}${!p.open&&cs.length>2?`<button class="link" onclick="lgOpen('${p.id}')">See all ${cs.length} replies</button>`:''}</div>`:''}
     ${p.open?`<div class="lp-r"><input id="lg-reply-${p.id}" aria-label="Reply" placeholder="Reply, or @name someone" onkeydown="if(event.key==='Enter')lgReplyToPost('${p.id}')"/><button class="btn btn-amber btn-sm" onclick="lgReplyToPost('${p.id}')">Reply</button></div>`:''}</div></article>`;
@@ -201,6 +201,7 @@ function renderLifeGram(){
   const tk=lgVisible().slice(0,6).map(p=>(p.author==='user'?'You':(lgMember(p.author)||{name:p.author}).name)+': '+plain(p.text).slice(0,90));$('#lg-tick').innerHTML=tk.length?`<b>Live</b><div><span>${tk.map(E).join('<u></u>')}<u></u></span></div>`:'';$('#lg-tick').hidden=!tk.length;
   $$('#lg-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===lgTab));$$('#lg-body>[data-p]').forEach(x=>x.hidden=x.dataset.p!==lgTab);
   if(lgTab==='feed')lgFeed();
+  if(lgTab==='meet')renderMeet();
   if(lgTab==='gov')renderGov();
   if(lgTab==='election')renderElection();
   if(lgTab==='laws')renderLaws();

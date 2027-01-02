@@ -12,7 +12,7 @@ function qDone(q,d,x){
 }
 const onDay=(q,d)=>q.on!==false&&(q.days||'0123456').includes(String(new Date(d+'T12:00').getDay()));
 function questsFor(d,ix){ix=ix||dayIndex();return Q().list.filter(q=>onDay(q,d)).map(q=>({...q,ok:qDone(q,d,ix[d])}));}
-const taskXP=t=>t.xp!=null&&t.xp!==''?+t.xp:({high:20,medium:10,low:5}[t.priority]||10);
+const taskXP=t=>t.xp!=null&&t.xp!==''?+t.xp:ctl('xp.'+(['high','medium','low'].includes(t.priority)?t.priority:'medium'));
 // Today is always recounted. Up to a week back can still be earned by filling in late, never lost.
 function questSettle(ix){
   const c=Q(),t=today();let ch=false;

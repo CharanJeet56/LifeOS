@@ -64,8 +64,8 @@ function computeHealthScore(){
   // Use local date string for timezone-safe comparison
   const waStr=wa.getFullYear()+'-'+String(wa.getMonth()+1).padStart(2,'0')+'-'+String(wa.getDate()).padStart(2,'0');
   const studyHrs = DB.studyLog.filter(s=>s.date&&s.date>=waStr).reduce((a,s)=>a+s.hrs,0);
-  const p5 = Math.min(10, Math.round(studyHrs/15*10));
-  const p5pct = Math.round(studyHrs/15*100);
+  const p5 = Math.min(10, Math.round(studyHrs/STUDY_GOAL*10));
+  const p5pct = Math.round(studyHrs/STUDY_GOAL*100);
 
   // ── Pillar 6: Office Attendance — 3 WFO days/week (0-15) ──
   const dow_=now.getDay();
@@ -94,7 +94,9 @@ function computeHealthScore(){
   const p7 = Math.min(15, Math.round(taskRate*15));
   const p7pct = Math.round(taskRate*100);
 
-  const total = p1+p2+p3+p4+p5+p6+p7;
+  // How much each part counts is set in System Control
+  const parts=[['savings',p1,15],['waste',p2,15],['invincible',p3,15],['side',p4,15],['study',p5,10],['attendance',p6,15],['tasks',p7,15]],wt=parts.reduce((a,x)=>a+ctl('score.'+x[0]),0);
+  const total = wt?Math.round(parts.reduce((a,[k,p,m])=>a+p/m*ctl('score.'+k),0)/wt*100):0;
 
   return {
     score: total,

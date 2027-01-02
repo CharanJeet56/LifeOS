@@ -26,10 +26,10 @@ function renderSkills(){
   $('#skill-hrs-week').textContent=wh.toFixed(1)+'h';$('#skill-done-count').textContent=done;
   $('#skill-remain').textContent=(total-done)+' remaining';
   // Weekly ring bar
-  const weekPct=Math.min(100,Math.round(wh/15*100));
+  const weekPct=Math.min(100,Math.round(wh/STUDY_GOAL*100));
   const weekBar=$('#skill-week-ring-bar');const weekLbl=$('#skill-week-ring-label');
   if(weekBar){weekBar.style.width=weekPct+'%';weekBar.style.background=weekPct>=100?'var(--green)':weekPct>=60?'var(--amber)':'var(--blue)';}
-  if(weekLbl)weekLbl.textContent=wh.toFixed(1)+'h / 15h';
+  if(weekLbl)weekLbl.textContent=wh.toFixed(1)+'h / '+STUDY_GOAL+'h';
   // Separate active vs mastered
   const activeSkills=DB.skills.filter(s=>s.comp<s.total);
   const masteredSkills=DB.skills.filter(s=>s.comp>=s.total&&s.total>0);

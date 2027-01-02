@@ -5,7 +5,7 @@
 // Three: people protest, and the minister takes you to court.
 // The court orders you to go home on time for two office days. Only breaking that order costs a fine.
 // ═══════════════════════════════════════════════════════════════
-const HR='hours',HR_RUN=3,HR_NEED=2,HR_FRESH=4;
+const HR='hours',HR_FRESH=4;
 function hrCfg(w=lgWorld()){const h=w.hours=w.hours||{};if(!h.lim)h.lim=600;if(h.on==null)h.on=true;h.done=h.done||{};return h;}
 const hrMinister=()=>(lgActive().find(m=>m.desk==='hours')||lgMember(lgFrom('advises'))||lgActive()[0]).id;
 const hrFreeDay=(d,v)=>{const t=attType(v);return !attMins(v)&&(t==='holiday'||(!t&&new Date(d+'T12:00').getDay()%6===0));};

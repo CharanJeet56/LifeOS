@@ -5,7 +5,7 @@
 // Budget:  on the 1st the president presents a budget made from your real months. The House votes.
 // Protest: tax money that sits unused for 30 days brings people to the streets.
 // ═══════════════════════════════════════════════════════════════
-const COURT_DAYS=3,IDLE_DAYS=30,WARN_DAYS=23,FINE_MIN=20,FINE_MAX=100;
+// The numbers (days to answer, fines, days before a protest) live in control.js and can be changed in System Control
 const luck=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return(h%1000)/1000;};
 const lgRole=(role,stance,not=[])=>(lgActive().find(m=>m.role===role&&!not.includes(m.id))||lgActive().find(m=>m.id===lgFrom(stance)&&!not.includes(m.id))||lgActive().find(m=>!not.includes(m.id))||lgActive()[0]).id;
 const nameOf=id=>(lgMember(id)||{name:'The House'}).name;
@@ -15,12 +15,12 @@ function houseSetup(w){w.cases=w.cases||[];w.budgets=w.budgets||[];}
 // ── Court ──────────────────────────────────────────────────────
 const openCases=()=>lgWorld().cases.filter(c=>['plea','trial','verdict','serving','order'].includes(c.st));
 function openCase(law){
-  const w=lgWorld();if(!lgActive().length)return;
+  const w=lgWorld();if(!lgActive().length||!ctl('court.on'))return;
   if(w.cases.some(c=>c.law===law.id&&['plea','trial'].includes(c.st)))return;
   const at=lgRole('Prosecutor','criticises'),df=lgRole('Strategist','defends',[at]),jd=(lgActive().find(m=>m.role==='Judge'&&![at,df].includes(m.id))||{id:lgRole('Chai seller','neutral',[at,df])}).id;
   w.cases=[{id:uid(),law:law.id,text:law.text,at:today(),by:dayAt(today(),COURT_DAYS),st:'plea',n:w.cases.filter(c=>c.law===law.id&&c.verdict==='guilty').length,attacker:at,defender:df,judge:jd},...w.cases].slice(0,40);
 }
-const fineFor=c=>Math.min(FINE_MAX,FINE_MIN+20*(c.n||0));
+const fineFor=c=>Math.min(FINE_MAX,FINE_MIN+FINE_STEP*(c.n||0));
 const PLEAS=['I forgot, honestly','I had no other choice','I was tired and gave up','I did it on purpose, sorry'];
 const pleasOf=c=>c.law===HR?HR_PLEAS:PLEAS;
 const REAL=/\b(sick|ill|fever|hospital|accident|died|death|funeral|passed away|depress\w*|emergency|panic|anxiety)\b/i;
@@ -133,7 +133,7 @@ function budApply(b){if(b.on||b.ym>ymNow())return false;b.on=1;b.was=DB.settings
 function budgetTick(w){
   let ch=false;const ym=ymNow(),b=budFor(ym);
   if(b&&b.st==='passed'&&!b.on&&budApply(b)){ch=true;toast(monthName(ym)+' budget is now active: '+fmt(DB.settings.budget),'good');}
-  if(!b&&+today().slice(8)<=7&&w.budDay!==ym){w.budDay=ym;ch=true;budPresent(ym,true);}
+  if(!b&&ctl('budget.on')&&+today().slice(8)>=ctl('budget.day')&&+today().slice(8)<=ctl('budget.day')+6&&w.budDay!==ym){w.budDay=ym;ch=true;budPresent(ym,true);}
   return ch;
 }
 function budgetCard(){
@@ -145,7 +145,7 @@ function budgetCard(){
   const live=b=>{const ex=inYm(DB.expenses,b.ym).filter(e=>!e.fund),names=new Set(b.lines.map(l=>l.c)),t=budTotal(b),sp=total(ex);return`<p><b class="money">${fmt(Math.round(sp))}</b> of <span class="money">${fmt(t)}</span> used in ${monthName(b.ym)}${b.forced?', passed by order':b.votes?', passed '+b.votes.yes+' to '+b.votes.no:''}.</p>
     ${b.lines.map(l=>{const s=total(ex.filter(e=>l.c==='*'?!names.has(e.cat||'Other'):(e.cat||'Other')===l.c)),r=l.amt?s/l.amt:0;return`<div class="bud-r ${r>1?'over':''}"><div class="flex justify-between gap8"><span>${E(budName(l.c))}</span><small class="money">${fmt(Math.round(s))} of ${fmt(l.amt)}</small></div><div class="prog-wrap"><div class="prog-fill" style="width:${Math.min(100,r*100)}%"></div></div></div>`;}).join('')}<button class="btn btn-outline btn-sm mt8" onclick="budEdit('${b.id}')">Change it</button>`;};
   const wait=b=>`<p>The ${monthName(b.ym)} budget passed: <b class="money">${fmt(budTotal(b))}</b>. It starts on 1 ${monthName(b.ym)}.</p><button class="btn btn-outline btn-sm mt8" onclick="budEdit('${b.id}')">Change it</button>`;
-  const none=`<p class="text-dim">The president presents a budget on the 1st, made from your last three months.</p><button class="btn btn-amber btn-sm mt8" onclick="budPresent('${nx}')">Present the ${monthName(nx)} budget</button>`;
+  const none=`<p class="text-dim">The president presents a budget on day ${ctl('budget.day')} of the month, made from your last three months.</p><button class="btn btn-amber btn-sm mt8" onclick="budPresent('${nx}')">Present the ${monthName(nx)} budget</button>`;
   return`<section class="card budget"><div class="sec-head">Budget Day</div>${cur&&cur.st==='passed'&&cur!==b?live(cur)+'<hr/>':''}${!b?none:b.st==='passed'?(b.ym>ymNow()?wait(b):live(b))+(b.ym<nx?'<hr/>'+none:''):draft(b)}</section>`;
 }
 
@@ -158,14 +158,14 @@ function protestTeam(){const w=lgWorld(),pm=lgPM(),l=w.parties.filter(p=>(!pm||p
 const protestLead=p=>{const l=lgActive().filter(m=>m.party===p.id);return(l.find(m=>m.role==='Leader')||l[0]||lgActive()[0]).id;};
 function protestHit(n){const pm=lgPM();if(pm)lgPop(pm.party,-n);const t=protestTeam();if(!pm||t.id!==pm.party)lgPop(t.id,Math.ceil(n/2));}
 function protestTick(w){
-  if(!lgActive().length)return false;const i=idleInfo(),p=w.protest,t=today();
+  if(!lgActive().length)return false;if(!ctl('protest.on')){if(!w.protest)return false;w.protest=null;return true;}const i=idleInfo(),p=w.protest,t=today();
   if(!i||i.days<IDLE_DAYS){
     if(p){w.protest=null;const pm=lgPM();if(pm)lgPop(pm.party,5);lgAdd([lgSay(protestLead(protestTeam()),'news','Protest over. The money is finally doing something. We ate.')]);return true;}
     if(i&&i.days>=WARN_DAYS&&w.warned!==i.since){w.warned=i.since;lgAdd([lgSay(lgReporter(),'news',fmt(i.left)+' tax money has been sleeping for '+i.days+' days. If nobody uses it in '+(IDLE_DAYS-i.days)+' days, people will protest.')]);return true;}
     return false;
   }
   if(isQuiet())return false;
-  if(!p){const team=protestTeam();w.protest={at:t,hit:t};protestHit(8);lgAdd([lgSay(protestLead(team),'controversial','WE ARE OUTSIDE. '+fmt(i.left)+' of tax money and zero use for '+i.days+' days. Where is our money, bro?',{comments:[lgComment({author:lgFrom('gossips'),text:'I am only here for the free samosas.'}),lgPM()?lgComment({author:lgPM().id,text:'I hear you. Give me some time.'}):null].filter(Boolean)})]);return true;}
+  if(!p){const team=protestTeam();w.protest={at:t,hit:t};protestHit(ctl('protest.hit'));lgAdd([lgSay(protestLead(team),'controversial','WE ARE OUTSIDE. '+fmt(i.left)+' of tax money and zero use for '+i.days+' days. Where is our money, bro?',{comments:[lgComment({author:lgFrom('gossips'),text:'I am only here for the free samosas.'}),lgPM()?lgComment({author:lgPM().id,text:'I hear you. Give me some time.'}):null].filter(Boolean)})]);return true;}
   if(p.promise){if(t<=p.promise)return false;p.promise=null;p.hit=t;p.lied=(p.lied||0)+1;protestHit(10);lgAdd([lgSay(protestLead(protestTeam()),'controversial','They gave us a date. The date is gone. The money is still sleeping. Caught in 4K.')]);return true;}
   if(daysBetween(p.hit,t)>=7){p.hit=t;const wk=Math.max(1,Math.floor(daysBetween(p.at,t)/7));protestHit(Math.min(12,4*wk));lgAdd([lgSay(protestLead(protestTeam()),'controversial','Week '+(wk+1)+' of the protest. Still outside. Still no project.')]);return true;}
   return false;

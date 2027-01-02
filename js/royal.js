@@ -50,6 +50,8 @@ function royalStats(){
 // ── The three most useful things to do right now ───────────────
 function nextMoves(){
   const o=[],t=today(),h=new Date().getHours(),wd=new Date().getDay()%6,add=(p,icn,ti,su,b,go)=>o.push({p,icn,ti,su,b,go});
+  const mt=mtLast();if(mt&&mt.call&&mt.call.st==='wait')add(99,'messages-square','The House wants an answer from you',mt.call.topic+', '+mtWhen(mt),'Answer them',`mtOpen('${mt.id}')`);else if(mt&&!mt.seen&&daysBetween(mt.day,t)<4)add(88,'messages-square','The cabinet met '+qlDay(mt.day).toLowerCase(),mt.title,'Read it',`mtOpen('${mt.id}')`);
+  ruList().filter(r=>r.on!==false&&r.note&&r.note.d===t).forEach(r=>add(93,'flame',r.note.t,'Your rule “'+r.name+'”','Got it',`ruSeen('${r.id}')`));
   const late=DB.tasks.filter(x=>!x.done&&x.due&&x.due<=t).sort((a,b)=>a.due.localeCompare(b.due))[0],hi=DB.tasks.find(x=>!x.done&&x.priority==='high');
   if(late)add(95,'list-checks',late.title,late.due===t?'Due today':'Was due '+qlDay(late.due),'Mark done',`toggleTask('${late.id}');renderDashboard()`);
   else if(hi)add(70,'list-checks',hi.title,'Your top priority','Mark done',`toggleTask('${hi.id}');renderDashboard()`);
@@ -58,14 +60,14 @@ function nextMoves(){
   const r=routineFor(t),d=workDay(t),left=r.filter(x=>!routineDone(x,d.v[x.id])).length;if(wd&&r.length&&left&&h>=11&&(DB.shift||DB.corpAttendance[t]))add(75,'list-checks',left+' routine item'+(left>1?'s':'')+' left','Tick them and your update writes itself','Open routine',"navigate('corporate')");
   const gaps=qlGapDays();if(gaps.length&&(!$('#desk')||(DB.settings.dash.off||[]).includes('desk')))add(gaps.length>2?80:55,'wallet','Fill in '+gaps.length+' day'+(gaps.length>1?'s':'')+' of spending',gaps.slice(0,3).map(qlDay).join(', '),'Fill in',`openQuickLog('','${gaps[0]}')`);
   if(!DB.expenses.some(e=>e.date===t&&!e.auto)&&h>=18)add(72,'wallet','What did you spend today?','Ten seconds, one line','Log it','openQuickLog()');
-  const wk=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);if(wk<15)add(h>=17?65:45,'graduation-cap',wk?(15-wk).toFixed(1)+' study hours to go this week':'Begin this week’s study','One hour today is worth 20 XP','Log study',"navigate('skills')");
+  const wk=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);if(wk<STUDY_GOAL)add(h>=17?65:45,'graduation-cap',wk?(STUDY_GOAL-wk).toFixed(1)+' study hours to go this week':'Begin this week’s study','One hour today is worth 20 XP','Log study',"navigate('skills')");
   const hb=DB.habits.filter(x=>!(x.log||[]).includes(t));if(hb.length)add(h>=20?68:40,'target',hb[0].name,hb.length>1?'and '+(hb.length-1)+' more habit'+(hb.length>2?'s':''):'Last habit for today','Done',`toggleHabitToday('${hb[0].id}')`);
   const unp=DB.students.filter(s=>!s.paid&&s.fee);if(unp.length)add(50,'hand-coins','Collect '+fmt(total(unp,s=>s.fee)),unp.length+' student'+(unp.length>1?'s':'')+' yet to pay','See who',"navigate('income')");
   const w=DB.lifegram.world;if(w&&w.election&&!w.election.my&&elPhase(w.election)==='voting')add(70,'vote','Polls are open','Closes in '+leftText(w.election.end-Date.now()),'Vote',"lgTab='election';navigate('lifegram')");
   if(w&&w.cases){const hr=openCases().find(x=>x.st==='order');if(hr&&wd&&(DB.shift||attType(DB.corpAttendance[t])==='wfo'))add(88,'shield','Court order: go home on time','Leave by '+hrLeaveBy()+' today','See the order',"lgTab='court';navigate('lifegram')");const c=openCases().find(x=>x.st==='plea'||x.st==='verdict');if(c)add(74,'shield',c.st==='plea'?'You have a court date':'The judge is waiting',c.st==='plea'?'Tell your side before '+qlDay(c.by)+' ends':'Pay '+fmt(c.fine)+' or do a task','Go to court',"lgTab='court';navigate('lifegram')");}
   if(w&&w.budgets){const b=budFor(budNextYm());if(b&&b.st!=='passed')add(66,'wallet',monthName(b.ym)+' budget needs a vote',fmt(budTotal(b))+' for the month','Open budget',"lgTab='gov';navigate('lifegram')");}
   if(w&&w.protest&&!w.protest.promise)add(64,'flame','People are protesting','The tax money is not being used','See why',"lgTab='gov';navigate('lifegram')");
-  const ow=spOpen().filter(s=>daysBetween(s.date,t)>=3);if(ow.length)add(57,'hand-coins','Collect '+fmt(total(ow))+' from friends',[...new Set(ow.map(s=>s.reason).filter(Boolean))].slice(0,3).join(', ')||ow.length+' not paid yet','See who',"navigate('income');$('#split-board').scrollIntoView({block:'center'})");
+  const ow=spOpen().filter(s=>daysBetween(s.date,t)>=ctl('split.days'));if(ow.length)add(57,'hand-coins','Collect '+fmt(total(ow))+' from friends',[...new Set(ow.map(s=>s.reason).filter(Boolean))].slice(0,3).join(', ')||ow.length+' not paid yet','See who',"navigate('income');$('#split-board').scrollIntoView({block:'center'})");
   if(w&&w.purse&&purseIn()>w.purse.moved)add(58,'hand-coins','Move '+fmt(purseIn()-w.purse.moved)+' tax to the purse','Keep it in a separate account','Open purse',"lgTab='gov';navigate('lifegram')");
   return o.sort((a,b)=>b.p-a.p).slice(0,3);
 }

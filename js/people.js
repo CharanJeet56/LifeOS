@@ -7,22 +7,22 @@ const monthOf=(f,ym=ymNow())=>inYm(DB.expenses,ym).filter(e=>!e.fund&&f(e)),usua
 const DESKS={
   limit:['Daily limit',()=>{const s=safeToSpend();return[fmt(Math.abs(s.safe))+(s.safe>=0?' safe to spend today':' over the limit today'),s.safe>=0,'Log an expense','openQuickLog()'];}],
   budget:['Monthly budget',()=>{const s=safeToSpend(),d=new Date(),p=s.budget?s.spent/s.budget:0,day=d.getDate()/new Date(d.getFullYear(),d.getMonth()+1,0).getDate();return s.budget?[Math.round(p*100)+'% of the budget used, '+Math.round(day*100)+'% of the month gone',p<=day+.05,'Open budget',"closeModal();lgSetTab('gov')"]:['No budget set yet',false,'Make one',"closeModal();lgSetTab('gov')"];}],
-  waste:['Wasted money',()=>{const w=total(monthOf(e=>e.tag==='Waste')),t=total(monthOf(()=>true));return[fmt(w)+' marked as waste this month',w<=t*.05,'See expenses',"navigate('finance')"];}],
+  waste:['Wasted money',()=>{const w=total(monthOf(e=>e.tag==='Waste')),t=total(monthOf(()=>true));return[fmt(w)+' marked as waste this month',w<=t*ctl('money.waste')/100,'See expenses',"navigate('finance')"];}],
   food:['Food money',()=>{const f=e=>e.cat==='Food',n=total(monthOf(f)),u=usualOf(f);return[fmt(n)+' on food this month'+(u?', usual is '+fmt(Math.round(u)):''),!u||n<=u,'See expenses',"navigate('finance')"];}],
   fun:['Fun money',()=>{const f=e=>/entertain|movie|party|outing/i.test(e.cat||''),n=total(monthOf(f)),u=usualOf(f);return[n?fmt(n)+' spent on fun this month':'No fun money used this month',!u||n<=u*1.2,'See expenses',"navigate('finance')"];}],
-  big:['Biggest spend',()=>{const a=ymdLocal(daysAgo(7)),l=DB.expenses.filter(e=>e.date>a&&e.date<=today()&&e.cat!=='EMI'&&!e.fund&&!isPrivate(e.desc)).sort((x,y)=>y.amount-x.amount)[0];return l?[fmt(l.amount)+' on '+(l.desc||l.cat)+', biggest this week',l.amount<=1000,'See expenses',"navigate('finance')"]:['No big spend this week',true,'Log an expense','openQuickLog()'];}],
+  big:['Biggest spend',()=>{const a=ymdLocal(daysAgo(7)),l=DB.expenses.filter(e=>e.date>a&&e.date<=today()&&e.cat!=='EMI'&&!e.fund&&!isPrivate(e.desc)).sort((x,y)=>y.amount-x.amount)[0];return l?[fmt(l.amount)+' on '+(l.desc||l.cat)+', biggest this week',l.amount<=ctl('money.big'),'See expenses',"navigate('finance')"]:['No big spend this week',true,'Log an expense','openQuickLog()'];}],
   gaps:['Missing days',()=>{const g=qlGapDays();return[g.length?g.length+' day'+(g.length>1?'s':'')+' with no expense logged':'Every day is logged',!g.length,'Fill them',g.length?`openQuickLog('','${g[0]}')`:'openQuickLog()'];}],
   save:['Savings',()=>{const i=total(inYm(DB.income,ymNow())),o=total(monthOf(()=>true)),d=Math.round(i-o);return[d>=0?fmt(d)+' saved this month':fmt(-d)+' more spent than earned this month',d>=0,'See analytics',"navigate('analytics')"];}],
   bills:['Bills ahead',()=>{const s=safeToSpend();return[s.bills?fmt(Math.round(s.bills))+' of bills still to come this month':'No bills left this month',s.remain>=0,'Open autopilot',"navigate('autopilot')"];}],
   purse:['Tax purse',()=>{const l=purseLeft(),i=idleInfo();return[l>0?fmt(l)+' in the purse':'The purse is empty',!i||i.days<14,'Open the purse',"closeModal();lgSetTab('gov')"];}],
-  study:['Study hours',()=>{const h=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);return[h.toFixed(1)+' of 15 hours in the last 7 days',h>=10,'Log study',"navigate('skills')"];}],
+  study:['Study hours',()=>{const h=total(DB.studyLog.filter(s=>s.date>ymdLocal(daysAgo(7))),s=>s.hrs);return[h.toFixed(1)+' of '+STUDY_GOAL+' hours in the last 7 days',h>=ctl('study.ok'),'Log study',"navigate('skills')"];}],
   skills:['Skills',()=>{const d=total(DB.skills,s=>s.comp),t=total(DB.skills,s=>s.total);return[t?d+' of '+t+' skill steps done':'No skill added yet',t>0&&d/t>=.5,'Open skills',"navigate('skills')"];}],
   late:['Late tasks',()=>{const n=DB.tasks.filter(x=>!x.done&&x.due&&x.due<today()).length;return[n?n+' task'+(n>1?'s are':' is')+' late':'Nothing is late',!n,'Open tasks',"navigate('tasks')"];}],
   due:['Today’s plan',()=>{const n=DB.tasks.filter(x=>!x.done&&x.due===today()).length,o=DB.tasks.filter(x=>!x.done).length;return[n?n+' task'+(n>1?'s':'')+' due today':o?'Nothing due today, '+o+' still open':'The list is empty',n<=4,'Plan the day',"navigate('tasks')"];}],
-  wins:['Finished tasks',()=>{const n=DB.tasks.filter(x=>x.done&&x.doneDate>ymdLocal(daysAgo(7))).length;return[n+' task'+(n===1?'':'s')+' finished in 7 days',n>=3,'Open tasks',"navigate('tasks')"];}],
+  wins:['Finished tasks',()=>{const n=DB.tasks.filter(x=>x.done&&x.doneDate>ymdLocal(daysAgo(7))).length;return[n+' task'+(n===1?'':'s')+' finished in 7 days',n>=ctl('task.wins'),'Open tasks',"navigate('tasks')"];}],
   habits:['Habits',()=>{const n=DB.habits.length,k=DB.habits.filter(h=>(h.log||[]).includes(today())).length;return[n?k+' of '+n+' habits done today':'No habit added yet',n>0&&k>=n/2,'Open habits',"navigate('tasks')"];}],
-  hours:['Office hours',()=>{const m=monthStats(ymNow());return[m.avg?hm(m.avg)+' on a usual office day':'No office hours this month',!m.avg||m.avg<=600,'Open work',"navigate('corporate')"];}],
-  score:['Life score',()=>{const s=computeHealthScore().score;return[s+' out of 100',s>=60,'See dashboard',"navigate('dashboard')"];}],
+  hours:['Office hours',()=>{const m=monthStats(ymNow());return[m.avg?hm(m.avg)+' on a usual office day':'No office hours this month',!m.avg||m.avg<=hrCfg().lim,'Open work',"navigate('corporate')"];}],
+  score:['Life score',()=>{const s=computeHealthScore().score;return[s+' out of 100',s>=ctl('score.ok'),'See dashboard',"navigate('dashboard')"];}],
   streak:['Streak',()=>{const s=royalStats().streak||0;return[s+' day'+(s===1?'':'s')+' in a row',s>=3,'See dashboard',"navigate('dashboard')"];}],
   goals:['Goals',()=>{const g=DB.goals.filter(x=>x.saved<x.target).sort((a,b)=>b.saved/b.target-a.saved/a.target)[0];return g?[Math.round(g.saved/g.target*100)+'% of '+plain(g.name||'your goal'),g.saved>0,'Open goals',"navigate('goals')"]:['No goal running',false,'Add a goal',"navigate('goals')"];}],
   laws:['Laws',()=>{const w=lgWorld(),n=openCases().length;return[n?n+' open court case'+(n>1?'s':''):w.laws.filter(l=>lawLive(l)).length+' laws in force, no open case',!n,n?'Go to court':'Open laws',`closeModal();lgSetTab('${n?'court':'laws'}')`];}],
@@ -93,7 +93,6 @@ function relOf(m){
   const foes=l.filter(x=>x.party!==m.party&&(st==='defends'?(lgParty(x.party)||{}).stance==='criticises':st==='criticises'?(lgParty(x.party)||{}).stance==='defends':true));
   return{rival:lgMember(m.rival)||pick(foes.length?foes:l.filter(x=>x.party!==m.party),'r'),friend:lgMember(m.friend)||pick(l.filter(x=>x.party===m.party),'f')};
 }
-const SECRET_LIKES=3;
 
 // ── Profiles ───────────────────────────────────────────────────
 function memberOpen(id){

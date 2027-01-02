@@ -87,12 +87,14 @@ js/
   agent.js                  The steps the AI may suggest: checks, approval card, undo
   desk.js                   Things noticed, the morning plan, missions, trusted jobs
   mommo.js, lifegram.js     AI coach and AI social feed
+  meeting.js                weekly cabinet meeting, written at night from the real week
+  control.js, rules.js      every rule in one list, drag to arrange, and your own when-then rules
   nation.js                 Elections, governments, laws and the tax purse
   house.js                  Court, Budget Day and protests
   people.js                 Citizens, their stories and the real numbers they watch
   scene.js                  Canvas scene and dashboard stories
 supabase/
-  functions/                ask-mommo, ask-lifegram, news, send-report
+  functions/                ask-mommo, ask-lifegram, house-meeting, news, send-report
   sql/lock_to_owner.sql     Row-level security policy
   sql/cron_key.sql          Secret key, so only your own scheduled jobs can send reports
 sw.js                       Fast start and offline use
@@ -117,7 +119,7 @@ vendor/                     Chart.js and supabase-js, served from the same site
 
    ```bash
    supabase secrets set GEMINI_API_KEY=... GMAIL_USER=... GMAIL_APP_PASSWORD=...
-   supabase functions deploy ask-mommo ask-lifegram send-report news
+   supabase functions deploy ask-mommo ask-lifegram house-meeting send-report news
    ```
 
 5. For automatic email reports, run `supabase/sql/cron_key.sql`, then create the cron jobs with that header.

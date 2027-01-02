@@ -380,7 +380,7 @@ function renderOverallAnalytics(){
 
   const waStr=lDateStr(daysAgo(6));
   const sh=DB.studyLog.filter(s=>s.date&&s.date>=waStr).reduce((a,s)=>a+s.hrs,0);
-  const sp=Math.min(100,Math.round(sh/15*100));
+  const sp=Math.min(100,Math.round(sh/STUDY_GOAL*100));
   $('#an-study-vs').textContent=sp+'%';$('#an-study-bar').style.width=sp+'%';
 
   const finScore=mi?Math.min(100,Math.max(0,Math.round((mi-me)/mi*100))):0;

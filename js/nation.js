@@ -4,7 +4,7 @@
 // Timeline of an election: the president steps down 7 days before voting opens,
 // nobody rules until the result, and purse projects are frozen in between.
 // ═══════════════════════════════════════════════════════════════
-const DAY_MS=864e5,QUIET_DAYS=7,FOREVER='9999-12-31';
+const DAY_MS=864e5,FOREVER='9999-12-31';
 const elValue=(a,b)=>({startD:ymdLocal(new Date(a)),startT:clock(a),endD:ymdLocal(new Date(b)),endT:clock(b)});
 const whenText=t=>qlDay(ymdLocal(new Date(t)))+', '+new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true});
 const leftText=ms=>{const m=Math.max(0,Math.round(ms/6e4)),d=Math.floor(m/1440),h=Math.floor(m%1440/60);return d?d+'d '+h+'h':h?h+'h '+m%60+'m':m+' min';};
@@ -285,7 +285,8 @@ function lgJudge(id,kept){
 function nationBrief(){
   const w=lgWorld(),e=w.election,g=w.gov;
   return{taxLaws:taxLaws(w).map(lawText),purse:{collected:purseIn(),spent:purseOut(),left:purseLeft()},government:g?{since:g.since,manifesto:g.manifesto.map(m=>({promise:plain(m.text),status:MAN_ST[m.st]}))}:e?'none, the chair is empty until the result':'none yet',
-    projects:w.projects.slice(-8).map(p=>({title:plain(p.title),cost:p.cost,status:p.status==='done'?'done':'planned'})),election:e?{phase:elPhase(e),opens:whenText(e.start),closes:whenText(e.end),candidates:e.cand.map(c=>c.id)}:null,...houseBrief()};
+    projects:w.projects.slice(-8).map(p=>({title:plain(p.title),cost:p.cost,status:p.status==='done'?'done':'planned'})),election:e?{phase:elPhase(e),opens:whenText(e.start),closes:whenText(e.end),candidates:e.cand.map(c=>c.id)}:null,...houseBrief(),...mtBrief(),
+    saidInLifeGramLately:lgVisible().filter(p=>p.date>=dayAt(today(),-7)&&p.kind!=='funfact').slice(0,14).map(p=>({day:p.date,by:p.author==='user'?'Charan':nameOf(p.author),text:plain(p.text).slice(0,160)}))};
 }
 function nationEvents(add){
   const by={},c=dayAt(today(),-3);lgWorld().purse.in.forEach(x=>{if(x.d>=c)by[x.d]=(by[x.d]||0)+x.amt;});

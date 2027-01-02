@@ -58,7 +58,7 @@ function renderInsights(){
   const cat={};DB.expenses.filter(e=>e.date>d(7)&&e.cat!=='EMI').forEach(e=>{cat[e.cat||'Other']=(cat[e.cat||'Other']||0)+e.amount;});const tc=Object.entries(cat).sort((a,b)=>b[1]-a[1])[0];
   if(tc&&w1)add(tc[0]+' took '+Math.round(tc[1]/w1*100)+'% of this week’s spending');
   const sh=DB.studyLog.filter(s=>s.date>d(7)).reduce((a,s)=>a+s.hrs,0);
-  add(sh.toFixed(1)+'h studied in 7 days, '+(sh>=15?'goal reached':(15-sh).toFixed(1)+'h to the goal'),sh>=15?'good':sh<5?'bad':'');
+  add(sh.toFixed(1)+'h studied in 7 days, '+(sh>=STUDY_GOAL?'goal reached':(STUDY_GOAL-sh).toFixed(1)+'h to the goal'),sh>=STUDY_GOAL?'good':sh<5?'bad':'');
   const cold=DB.skills.filter(s=>s.comp<s.total).map(s=>[s.name,DB.studyLog.filter(x=>x.topic===s.name).map(x=>x.date).sort().pop()]).filter(x=>x[1]&&x[1]<d(7))[0];
   if(cold)add(cold[0]+' has waited since '+qlDay(cold[1]));
   const od=DB.tasks.filter(x=>!x.done&&x.due&&x.due<t).length;if(od)add(od+' task'+(od>1?'s are':' is')+' overdue','bad');
@@ -114,7 +114,7 @@ function renderDashCarousel(){
   // Study this week
   const waStr=(()=>{const d=daysAgo(6);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
   const studyHrs=DB.studyLog.filter(s=>s.date>=waStr).reduce((a,s)=>a+s.hrs,0);
-  const studyPct=Math.min(100,Math.round(studyHrs/15*100));
+  const studyPct=Math.min(100,Math.round(studyHrs/STUDY_GOAL*100));
   const lastTopic=(()=>{const l=[...DB.studyLog].reverse().find(s=>s.date>=waStr);return l?l.topic:'—';})();
 
   // WFO this week (Mon–Sun)
@@ -166,10 +166,10 @@ function renderDashCarousel(){
     },
     {
       label:'Study this week',
-      html:`<div>${bigVal(studyHrs.toFixed(1)+'h','var(--purple)')}<sub style="font-size:11px;color:var(--text3)"> of 15h goal</sub></div>
+      html:`<div>${bigVal(studyHrs.toFixed(1)+'h','var(--purple)')}<sub style="font-size:11px;color:var(--text3)"> of ${STUDY_GOAL}h goal</sub></div>
       ${bar(studyPct,'var(--purple)')}
       ${row2('Last studied',E(lastTopic),'var(--cyan)')}
-      ${row2('Remaining',Math.max(0,15-studyHrs).toFixed(1)+'h','var(--text2)')}`
+      ${row2('Remaining',Math.max(0,STUDY_GOAL-studyHrs).toFixed(1)+'h','var(--text2)')}`
     },
     {
       label:'WFO this week',
